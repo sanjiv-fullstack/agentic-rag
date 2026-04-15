@@ -1,0 +1,4922 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Azure RAG — Complete Book Part 1</title>
+  <style>
+/* ── Reset & Variables ─────────────────────── */
+:root {
+  --sidebar-w: 300px;
+  --bg: #f0f2f5;
+  --panel: #1b1f3b;
+  --panel-hover: rgba(255,255,255,.07);
+  --panel-active: rgba(99,140,255,.22);
+  --text: #eaedf6;
+  --muted: #9aa3c4;
+  --accent: #638cff;
+  --content-bg: #ffffff;
+  --content-text: #1e2330;
+  --code-bg: #f6f8fc;
+  --border: #d6dce8;
+  --heading-color: #1a2744;
+  --link: #3e6fd9;
+  --table-stripe: #f9fafd;
+  --callout-bg: #eef4ff;
+  --callout-border: #a0bfff;
+  --interview-bg: #fff8e6;
+  --interview-border: #ffc94d;
+  --radius: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+       background: var(--bg); color: var(--content-text); line-height: 1.72;
+       font-size: 16px; }
+
+/* ── Progress bar ──────────────────────────── */
+#progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--accent);
+             width: 0%; z-index: 999; transition: width .15s; }
+
+/* ── Layout ────────────────────────────────── */
+.layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  min-height: 100vh;
+}
+
+/* ── Sidebar ───────────────────────────────── */
+.sidebar {
+  position: sticky; top: 0; height: 100vh;
+  overflow-y: auto; overflow-x: hidden;
+  background: var(--panel);
+  padding: 0;
+  border-right: 1px solid rgba(255,255,255,.06);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.15) transparent;
+}
+.sidebar::-webkit-scrollbar { width: 5px; }
+.sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 9px; }
+
+.sidebar-header {
+  padding: 1.25rem 1.1rem .6rem;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  margin-bottom: .5rem;
+}
+.sidebar-header h2 {
+  margin: 0; font-size: .82rem;
+  color: var(--muted); letter-spacing: .06em; text-transform: uppercase;
+  font-weight: 600;
+}
+.sidebar-header .book-title {
+  margin: .35rem 0 0; font-size: 1.05rem; color: #fff; font-weight: 700;
+}
+
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar > .toc > ul { padding: 0 .55rem .8rem; }
+.sidebar li { margin: 1px 0; }
+.sidebar a {
+  color: var(--text); text-decoration: none;
+  display: block; padding: .32rem .65rem;
+  border-radius: 6px; font-size: .88rem;
+  transition: background .15s, color .15s;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sidebar a:hover { background: var(--panel-hover); color: #fff; }
+.sidebar a.active { background: var(--panel-active); color: #fff; font-weight: 600; }
+
+.sidebar ul ul {
+  padding-left: .7rem;
+  margin-left: .45rem;
+  border-left: 1px solid rgba(255,255,255,.1);
+}
+.sidebar ul ul a { font-size: .82rem; color: var(--muted); padding: .22rem .55rem; }
+.sidebar ul ul a:hover,
+.sidebar ul ul a.active { color: #fff; }
+
+/* ── Main content ──────────────────────────── */
+.content-wrap { padding: 2.5rem 2rem; overflow-y: auto; }
+
+.content {
+  max-width: 920px; margin: 0 auto;
+  background: var(--content-bg);
+  border-radius: var(--radius);
+  padding: 2.8rem 3rem 3rem;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06), 0 12px 40px rgba(0,0,0,.07);
+}
+
+/* ── Typography ────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  color: var(--heading-color);
+  scroll-margin-top: 1.4rem;
+  line-height: 1.3;
+}
+h1 { font-size: 2.1rem; margin: 0 0 .6rem; letter-spacing: -.02em; }
+h2 { font-size: 1.55rem; margin: 2.8rem 0 .7rem;
+      padding-bottom: .45rem; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 1.2rem; margin: 2rem 0 .5rem; }
+h4 { font-size: 1.05rem; margin: 1.4rem 0 .4rem; }
+
+p { margin: .6rem 0; }
+a { color: var(--link); }
+strong { font-weight: 650; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+/* ── Lists ─────────────────────────────────── */
+ul, ol { padding-left: 1.6rem; }
+li { margin: .25rem 0; }
+li > ul, li > ol { margin-top: .15rem; }
+
+/* ── Code ──────────────────────────────────── */
+code {
+  font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-size: .88em;
+  background: var(--code-bg);
+  padding: .12rem .35rem;
+  border-radius: 5px;
+  border: 1px solid #e9ecf5;
+}
+pre {
+  background: #1e2340;
+  color: #d4d8f0;
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  font-size: .875rem;
+  line-height: 1.55;
+  margin: 1rem 0;
+  border: 1px solid #2a2f52;
+}
+pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* ── Tables ────────────────────────────────── */
+table {
+  border-collapse: collapse;
+  width: 100%; margin: 1.2rem 0;
+  font-size: .92rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+thead { background: #f2f4fb; }
+th {
+  text-align: left;
+  padding: .65rem .75rem;
+  font-weight: 650;
+  color: var(--heading-color);
+  border-bottom: 2px solid var(--border);
+}
+td {
+  padding: .55rem .75rem;
+  border-bottom: 1px solid #eef0f7;
+  vertical-align: top;
+}
+tbody tr:nth-child(even) { background: var(--table-stripe); }
+tbody tr:hover { background: #eef2fd; }
+
+/* ── Blockquotes / callouts ────────────────── */
+blockquote {
+  margin: 1.2rem 0;
+  padding: .85rem 1.1rem;
+  border-left: 4px solid var(--callout-border);
+  background: var(--callout-bg);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: .95rem;
+}
+blockquote p { margin: .3rem 0; }
+
+/* Interview-point callouts (contain 🎯) */
+blockquote:has(strong:first-child) {
+  border-left-color: var(--interview-border);
+  background: var(--interview-bg);
+}
+
+/* ── Chapter dividers ──────────────────────── */
+.chapter-break {
+  height: 0;
+  margin: 3rem 0 .5rem;
+  border: none;
+  border-top: 3px dashed #e0e4ef;
+}
+.content > .chapter-break:first-child { display: none; }
+
+/* ── Back-to-top ───────────────────────────── */
+#top-btn {
+  position: fixed; bottom: 2rem; right: 2rem;
+  width: 44px; height: 44px;
+  border-radius: 50%; border: none;
+  background: var(--accent); color: #fff;
+  font-size: 1.3rem; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(99,140,255,.4);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s, transform .25s;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 90;
+}
+#top-btn.show { opacity: 1; pointer-events: auto; }
+#top-btn:hover { transform: translateY(-3px); }
+
+/* ── Mobile menu toggle ────────────────────── */
+#menu-toggle {
+  display: none;
+  position: fixed; top: .7rem; left: .7rem;
+  z-index: 200;
+  width: 40px; height: 40px;
+  border-radius: 8px; border: none;
+  background: var(--panel); color: #fff;
+  font-size: 1.4rem; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+
+/* ── Responsive ────────────────────────────── */
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed; left: -320px; top: 0; width: 300px;
+    height: 100vh; z-index: 150;
+    transition: left .3s ease;
+  }
+  .sidebar.open { left: 0; }
+  .overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 140;
+    background: rgba(0,0,0,.45);
+  }
+  .overlay.show { display: block; }
+  #menu-toggle { display: flex; align-items: center; justify-content: center; }
+  .content-wrap { padding: 1.2rem; }
+  .content { padding: 1.5rem 1.3rem; }
+  h2 { font-size: 1.3rem; }
+}
+
+/* ── Print ─────────────────────────────────── */
+@media print {
+  @page { size: A4; margin: 18mm 14mm 22mm 14mm;
+    @bottom-right { content: "Page " counter(page) " of " counter(pages);
+                     font-family: sans-serif; font-size: 9pt; color: #666; }
+  }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .layout { display: block; }
+  .sidebar, #top-btn, #menu-toggle, .overlay, #progress { display: none !important; }
+  .content-wrap { padding: 0; }
+  .content { max-width: 100%; box-shadow: none; border-radius: 0; padding: 0; }
+  a { color: #000; text-decoration: none; }
+  pre { background: #f5f5f5; color: #000; border: 1px solid #ccc; }
+  h2 { page-break-after: avoid; border-bottom-color: #000; }
+  table, pre, blockquote { page-break-inside: avoid; }
+  .chapter-break { page-break-before: always; border: none; height: 0; margin: 0; }
+}
+  </style>
+</head>
+<body>
+
+<div id="progress"></div>
+
+<button id="menu-toggle" aria-label="Open navigation">&#9776;</button>
+<div class="overlay" id="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>Contents</h2>
+      <div class="book-title">Azure RAG — Complete Book Part 1</div>
+    </div>
+    <div class="toc">
+      <div class="toc">
+<ul>
+<li><a href="#how-this-book-works">How This Book Works</a></li>
+<li><a href="#table-of-contents">Table of Contents</a><ul>
+<li><a href="#part-1-rag-foundations">Part 1: RAG Foundations</a></li>
+</ul>
+</li>
+<li><a href="#1-what-is-rag-and-why-it-matters">1. What is RAG and Why It Matters</a><ul>
+<li><a href="#rag-retrieval-augmented-generation">RAG = Retrieval-Augmented Generation</a></li>
+<li><a href="#the-three-steps-of-rag-explained">The Three Steps of RAG — Explained</a></li>
+<li><a href="#why-rag-exists-the-four-problems-it-solves">Why RAG Exists — The Four Problems It Solves</a></li>
+<li><a href="#what-rag-is-not">What RAG Is NOT</a></li>
+</ul>
+</li>
+<li><a href="#2-core-concepts">2. Core Concepts</a><ul>
+<li><a href="#21-embeddings-converting-text-to-numbers">2.1 Embeddings — Converting Text to Numbers</a></li>
+<li><a href="#22-search-types-how-we-find-relevant-documents">2.2 Search Types — How We Find Relevant Documents</a></li>
+<li><a href="#23-document-intelligence-extracting-text-from-documents">2.3 Document Intelligence — Extracting Text from Documents</a></li>
+<li><a href="#24-chunking-splitting-documents-into-searchable-pieces">2.4 Chunking — Splitting Documents into Searchable Pieces</a></li>
+<li><a href="#25-tokens-what-ai-models-actually-process">2.5 Tokens — What AI Models Actually Process</a></li>
+<li><a href="#26-azure-services-used-in-this-book-complete-map">2.6 Azure Services Used in This Book — Complete Map</a></li>
+<li><a href="#27-key-terminology-quick-reference">2.7 Key Terminology Quick Reference</a></li>
+</ul>
+</li>
+<li><a href="#3-end-to-end-architecture">3. End-to-End Architecture</a><ul>
+<li><a href="#31-system-overview">3.1 System Overview</a></li>
+<li><a href="#32-two-pipelines-ingestion-and-query">3.2 Two Pipelines — Ingestion and Query</a></li>
+<li><a href="#33-custom-path-vs-managed-path-overview">3.3 Custom Path vs Managed Path — Overview</a></li>
+<li><a href="#34-real-numbers-what-to-expect">3.4 Real Numbers — What to Expect</a></li>
+</ul>
+</li>
+<li><a href="#4-azure-setup-custom-path">4. Azure Setup — Custom Path</a><ul>
+<li><a href="#41-what-you-need-to-create">4.1 What You Need to Create</a></li>
+<li><a href="#42-step-by-step-portal-setup">4.2 Step-by-Step Portal Setup</a></li>
+<li><a href="#43-collect-your-configuration">4.3 Collect Your Configuration</a></li>
+</ul>
+</li>
+<li><a href="#5-net-project-setup">5. .NET Project Setup</a><ul>
+<li><a href="#51-create-the-project">5.1 Create the Project</a></li>
+<li><a href="#52-install-nuget-packages">5.2 Install NuGet Packages</a></li>
+<li><a href="#53-project-structure">5.3 Project Structure</a></li>
+<li><a href="#54-configuration">5.4 Configuration</a></li>
+<li><a href="#55-core-models">5.5 Core Models</a></li>
+<li><a href="#56-programcs-service-registration">5.6 Program.cs — Service Registration</a></li>
+</ul>
+</li>
+<li><a href="#6-build-the-ingestion-pipeline">6. Build the Ingestion Pipeline</a><ul>
+<li><a href="#61-flow-overview">6.1 Flow Overview</a></li>
+<li><a href="#62-blobstorageservice-store-documents">6.2 BlobStorageService — Store Documents</a></li>
+<li><a href="#63-extractionservice-extract-text-from-pdfs">6.3 ExtractionService — Extract Text from PDFs</a></li>
+<li><a href="#64-chunkingservice-smart-layout-aware-chunking">6.4 ChunkingService — Smart Layout-Aware Chunking</a></li>
+<li><a href="#65-embeddingservice-convert-text-to-vectors">6.5 EmbeddingService — Convert Text to Vectors</a></li>
+<li><a href="#66-searchindexservice-create-the-index">6.6 SearchIndexService — Create the Index</a></li>
+<li><a href="#67-documentscontroller-full-ingestion-endpoint">6.7 DocumentsController — Full Ingestion Endpoint</a></li>
+<li><a href="#68-test-the-ingestion-pipeline">6.8 Test the Ingestion Pipeline</a></li>
+</ul>
+</li>
+<li><a href="#7-build-the-query-pipeline">7. Build the Query Pipeline</a><ul>
+<li><a href="#71-flow-overview">7.1 Flow Overview</a></li>
+<li><a href="#72-searchservice-hybrid-search-with-semantic-ranking">7.2 SearchService — Hybrid Search with Semantic Ranking</a></li>
+<li><a href="#73-ragservice-orchestrate-search-to-answer">7.3 RagService — Orchestrate Search to Answer</a></li>
+<li><a href="#74-querycontroller-api-endpoint">7.4 QueryController — API Endpoint</a></li>
+<li><a href="#75-healthcontroller-health-check">7.5 HealthController — Health Check</a></li>
+<li><a href="#76-test-the-query-pipeline">7.6 Test the Query Pipeline</a></li>
+</ul>
+</li>
+<li><a href="#8-legal-document-support">8. Legal Document Support</a><ul>
+<li><a href="#81-what-makes-legal-documents-special">8.1 What Makes Legal Documents Special</a></li>
+<li><a href="#82-enhanced-legal-chunking">8.2 Enhanced Legal Chunking</a></li>
+<li><a href="#83-legal-specific-prompt">8.3 Legal-Specific Prompt</a></li>
+</ul>
+</li>
+<li><a href="#9-deploy-and-cicd-custom-path">9. Deploy and CI/CD — Custom Path</a><ul>
+<li><a href="#91-prepare-for-azure-app-service">9.1 Prepare for Azure App Service</a></li>
+<li><a href="#92-deploy-to-azure-app-service">9.2 Deploy to Azure App Service</a></li>
+<li><a href="#93-infrastructure-setup-azure-cli">9.3 Infrastructure Setup (Azure CLI)</a></li>
+<li><a href="#94-cicd-with-github-actions">9.4 CI/CD with GitHub Actions</a></li>
+<li><a href="#95-deploy-checklist">9.5 Deploy Checklist</a></li>
+</ul>
+</li>
+<li><a href="#10-security-and-monitoring-custom-path">10. Security and Monitoring — Custom Path</a><ul>
+<li><a href="#101-managed-identity-eliminate-api-keys">10.1 Managed Identity (Eliminate API Keys)</a></li>
+<li><a href="#102-key-vault-integration">10.2 Key Vault Integration</a></li>
+<li><a href="#103-private-endpoints">10.3 Private Endpoints</a></li>
+<li><a href="#104-application-insights-monitoring">10.4 Application Insights Monitoring</a></li>
+<li><a href="#105-security-checklist-custom-path">10.5 Security Checklist — Custom Path</a></li>
+</ul>
+</li>
+<li><a href="#11-azure-setup-managed-path">11. Azure Setup — Managed Path</a><ul>
+<li><a href="#111-what-you-will-create">11.1 What You Will Create</a></li>
+<li><a href="#112-deploy-infrastructure-bicep-first-current-path">11.2 Deploy Infrastructure (Bicep-first, current path)</a></li>
+<li><a href="#113-managed-identity-rbac-what-is-automatic-vs-manual">11.3 Managed Identity + RBAC (what is automatic vs manual)</a></li>
+<li><a href="#114-verify-all-resources">11.4 Verify All Resources</a></li>
+</ul>
+</li>
+<li><a href="#12-create-the-managed-pipeline">12. Create the Managed Pipeline</a><ul>
+<li><a href="#121-how-the-managed-pipeline-works">12.1 How the Managed Pipeline Works</a></li>
+<li><a href="#122-real-world-approach-why-net-sdk-not-manual-commands">12.2 Real-World Approach: Why .NET SDK, Not Manual Commands</a></li>
+<li><a href="#123-the-managedragsetup-project-already-in-your-folder">12.3 The ManagedRagSetup Project — Already in Your Folder</a></li>
+<li><a href="#124-configuration-appsettingsjson">12.4 Configuration — appsettings.json</a></li>
+<li><a href="#125-programcs-what-it-does-step-by-step">12.5 Program.cs — What It Does (Step by Step)</a></li>
+<li><a href="#126-run-it">12.6 Run It</a></li>
+<li><a href="#127-upload-documents-and-verify">12.7 Upload Documents and Verify</a></li>
+<li><a href="#128-managed-pipeline-settings-reference">12.8 Managed Pipeline Settings Reference</a></li>
+<li><a href="#129-under-the-hood-what-the-sdk-generates-rest-api-reference">12.9 Under the Hood: What the SDK Generates (REST API Reference)</a></li>
+</ul>
+</li>
+
+<li><a href="#13-build-the-query-side-net-app">13. Build the Query-Side .NET App</a><ul>
+<li><a href="#131-the-managedragapp-project-already-in-your-folder">13.1 The ManagedRagApp Project — Already in Your Folder</a></li>
+<li><a href="#132-configuration-appsettingsjson">13.2 Configuration — appsettings.json</a></li>
+<li><a href="#133-how-the-code-works-file-by-file">13.3 How the Code Works — File by File</a></li>
+<li><a href="#134-run-and-test-locally">13.4 Run and Test Locally</a></li>
+<li><a href="#135-what-you-write-vs-what-azure-handles">13.5 What You Write vs What Azure Handles</a></li>
+</ul>
+</li>
+
+<li><a href="#14-deploy-and-cicd-managed-path">14. Deploy and CI/CD — Managed Path</a><ul>
+<li><a href="#141-dockerfile">14.1 Dockerfile</a></li>
+<li><a href="#142-deploy-to-azure-app-service">14.2 Deploy to Azure App Service</a></li>
+<li><a href="#143-cicd-pipeline-github-actions-setup-app">14.3 CI/CD Pipeline — GitHub Actions (Setup + App)</a></li>
+<li><a href="#144-ingestion-automation-document-upload-pipeline">14.4 Ingestion Automation — Document Upload Pipeline</a></li>
+</ul>
+</li>
+
+<li><a href="#15-security-and-monitoring-managed-path">15. Security and Monitoring — Managed Path</a><ul>
+<li><a href="#151-production-security-checklist">15.1 Production Security Checklist</a></li>
+<li><a href="#152-monitoring-setup">15.2 Monitoring Setup</a></li>
+<li><a href="#153-indexer-monitoring-alerts">15.3 Indexer Monitoring Alerts</a></li>
+<li><a href="#154-security-architecture-managed-path">15.4 Security Architecture — Managed Path</a></li>
+<li><a href="#155-security-checklist-managed-path">15.5 Security Checklist — Managed Path</a></li>
+</ul>
+</li>
+<li><a href="#16-complete-comparison">16. Complete Comparison</a><ul>
+<li><a href="#161-side-by-side-overview">16.1 Side-by-Side Overview</a></li>
+<li><a href="#162-when-to-use-each">16.2 When to Use Each</a></li>
+<li><a href="#163-cost-comparison-monthly-estimate">16.3 Cost Comparison (Monthly Estimate)</a></li>
+<li><a href="#164-code-comparison-what-you-write-vs-what-azure-does">16.4 Code Comparison — What You Write vs What Azure Does</a></li>
+<li><a href="#165-decision-flowchart">16.5 Decision Flowchart</a></li>
+</ul>
+</li>
+<li><a href="#17-migration-guide-custom-to-managed">17. Migration Guide: Custom to Managed</a><ul>
+<li><a href="#171-why-migrate">17.1 Why Migrate?</a></li>
+<li><a href="#172-what-changes-during-migration">17.2 What Changes During Migration</a></li>
+<li><a href="#173-step-by-step-migration">17.3 Step-by-Step Migration</a></li>
+<li><a href="#174-migration-verification-checklist">17.4 Migration Verification Checklist</a></li>
+</ul>
+</li>
+</ul>
+</div>
+
+    </div>
+  </aside>
+
+  <main class="content-wrap">
+    <article class="content">
+      <h1 id="azure-rag-complete-production-guide-concepts-net-implementation">Azure RAG — Complete Production Guide (Concepts + .NET Implementation)</h1>
+<blockquote>
+<p><strong>Audience</strong>: Complete beginners (freshers) with zero Azure AI experience<br>
+<strong>Technology</strong>: .NET 8 / C# / ASP.NET Core Web API<br>
+<strong>Goal</strong>: Understand every concept AND build a production-ready RAG system end-to-end<br>
+<strong>Design</strong>: Two complete standalone paths — Custom Code OR Azure Managed — start from either one</p>
+</blockquote>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="how-this-book-works">How This Book Works</h2>
+<p>This book has <strong>two complete build paths</strong>. Both produce a working production RAG system.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What You Build</th>
+<th>Best For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Part 2: Custom Code</strong></td>
+<td>Every service in C# — extraction, chunking, embedding, indexing</td>
+<td>Learning deeply, full control, interview understanding</td>
+</tr>
+<tr>
+<td><strong>Part 3: Managed Pipeline</strong></td>
+<td>Azure handles ingestion; you code only the query side</td>
+<td>Production speed, less code, automatic scheduling</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Read Part 1 first</strong> (foundations). Then pick <strong>either</strong> Part 2 or Part 3 — both are standalone and complete. No jumping between sections.</p>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="table-of-contents">Table of Contents</h2>
+<h3 id="part-1-rag-foundations">Part 1: RAG Foundations</h3>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="1-what-is-rag-and-why-it-matters">1. What is RAG and Why It Matters</h2>
+<h3 id="rag-retrieval-augmented-generation">RAG = Retrieval-Augmented Generation</h3>
+<p>RAG (Retrieval-Augmented Generation) is a <strong>design pattern</strong> (not a product or tool) that makes AI (Artificial Intelligence) models answer questions using <strong>your private data</strong> instead of just their training data.</p>
+<p>In simple terms: <strong>Retrieve</strong> relevant documents → <strong>Augment</strong> the AI prompt with those documents → <strong>Generate</strong> an accurate answer.</p>
+<pre><code>WITHOUT RAG:
+  You: &quot;What's in our 2025 vendor contract?&quot;
+  GPT-4o: &quot;I don't have access to your internal documents.&quot;
+
+WITH RAG:
+  You: &quot;What's in our 2025 vendor contract?&quot;
+  System:
+    1. RETRIEVE — Searches YOUR documents for relevant sections
+    2. AUGMENT  — Extracts key parts and adds them to the prompt
+    3. GENERATE — Sends the context + question to GPT-4o (Generative Pre-trained Transformer 4o)
+  Answer: &quot;The 2025 vendor contract with Acme Corp includes a 90-day
+  termination clause (Clause 14.2), annual review terms (Clause 8.1)...&quot;
+  [Source: vendor-contract-2025.pdf, Page 12-14]
+</code></pre>
+<h3 id="the-three-steps-of-rag-explained">The Three Steps of RAG — Explained</h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Full Name</th>
+<th>What Happens</th>
+<th>Real-World Analogy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>R</strong></td>
+<td><strong>Retrieve</strong></td>
+<td>Search your documents for the most relevant pieces based on the user's question</td>
+<td>A librarian finding the right books from the library</td>
+</tr>
+<tr>
+<td><strong>A</strong></td>
+<td><strong>Augment</strong></td>
+<td>Attach those retrieved pieces to the AI model's prompt as "context"</td>
+<td>Handing the relevant books to a researcher before asking a question</td>
+</tr>
+<tr>
+<td><strong>G</strong></td>
+<td><strong>Generate</strong></td>
+<td>The AI model (LLM — Large Language Model) reads the context and generates a grounded, accurate answer</td>
+<td>The researcher writes a summary based only on the books you gave them</td>
+</tr>
+</tbody>
+</table>
+<h3 id="why-rag-exists-the-four-problems-it-solves">Why RAG Exists — The Four Problems It Solves</h3>
+<p>LLMs (Large Language Models) like GPT-4o (Generative Pre-trained Transformer 4o) are powerful but have fundamental limitations. RAG solves all four:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Problem</th>
+<th>Without RAG</th>
+<th>With RAG</th>
+<th>Why It Matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Hallucination</strong></td>
+<td>The LLM makes up facts that sound convincing but are wrong</td>
+<td>Answers are <strong>grounded</strong> in your actual documents — the model only uses what you provide</td>
+<td>In enterprise (legal, medical, finance), a wrong answer can be catastrophic</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Data Privacy</strong></td>
+<td>You must upload private data to OpenAI's servers for the model to know about it</td>
+<td>Data stays <strong>inside your Azure tenant</strong> — the LLM only sees the chunks you send per query</td>
+<td>Compliance with GDPR (General Data Protection Regulation), HIPAA (Health Insurance Portability and Accountability Act), SOC 2 (System and Organization Controls 2)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Stale Knowledge</strong></td>
+<td>The model's training data has a cutoff date — it doesn't know about yesterday's contract</td>
+<td>Uses documents you uploaded <strong>yesterday</strong> (or 5 minutes ago)</td>
+<td>Business data changes daily — contracts, policies, processes</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>No Citations</strong></td>
+<td>The model cannot tell you WHERE information came from</td>
+<td>Every answer includes <strong>source document name, page number, and section</strong></td>
+<td>Auditors and users need to verify answers against original documents</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "RAG keeps data private inside our Azure tenant, grounds answers in actual documents to prevent hallucination, provides citations for auditability, and uses the latest uploaded documents instead of stale training data."</p>
+</blockquote>
+<h3 id="what-rag-is-not">What RAG Is NOT</h3>
+<table>
+<thead>
+<tr>
+<th>Misconception</th>
+<th>Reality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"RAG is an Azure product"</td>
+<td>RAG is a <strong>design pattern</strong> — you implement it using services like Azure AI Search, Azure OpenAI, etc.</td>
+</tr>
+<tr>
+<td>"RAG means the AI reads your entire database"</td>
+<td>RAG retrieves only the <strong>top 5-10 most relevant chunks</strong> per query (not your entire dataset)</td>
+</tr>
+<tr>
+<td>"RAG replaces fine-tuning"</td>
+<td>RAG handles <strong>knowledge</strong> (facts, documents); fine-tuning changes <strong>behavior</strong> (tone, format). They serve different purposes. See Chapter 24 for comparison.</td>
+</tr>
+<tr>
+<td>"RAG is only for chatbots"</td>
+<td>RAG powers document Q&amp;A, search engines, report generators, compliance tools, and any system that needs grounded AI answers</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="2-core-concepts">2. Core Concepts</h2>
+<blockquote>
+<p>Every term in this section is used throughout the book. Understand these first — everything else builds on them.</p>
+</blockquote>
+<h3 id="21-embeddings-converting-text-to-numbers">2.1 Embeddings — Converting Text to Numbers</h3>
+<p><strong>What</strong>: An embedding is a list of numbers (called a <strong>vector</strong>) that captures the <strong>meaning</strong> of a piece of text. Texts with similar meanings produce vectors that are close together in this number space.</p>
+<p><strong>Why we need them</strong>: Computers cannot understand text directly. By converting text into numbers, we can mathematically compare two pieces of text and find how "similar" they are — even if they use completely different words.</p>
+<pre><code>&quot;The contract shall be terminated&quot;  →  [0.023, -0.156, 0.891, ...] (3072 numbers)
+&quot;This agreement will end&quot;           →  [0.025, -0.152, 0.889, ...] (very close — similar meaning!)
+&quot;Chocolate cake recipe&quot;             →  [-0.445, 0.332, 0.001, ...] (totally different — unrelated meaning)
+</code></pre>
+<p><strong>How it works in RAG</strong>:
+1. <strong>During ingestion</strong>: Every chunk of your document gets converted to an embedding vector and stored in the search index
+2. <strong>During query</strong>: The user's question also gets converted to an embedding vector
+3. <strong>Search</strong>: Azure AI Search finds chunks whose vectors are <strong>closest</strong> to the question's vector → those are the most relevant chunks</p>
+<p><strong>Embedding models used in this book</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Dimensions</th>
+<th>Max Input</th>
+<th>Best For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text-embedding-3-small</code></td>
+<td>1,536 dimensions</td>
+<td>8,191 tokens</td>
+<td>Custom path — good accuracy, lower cost</td>
+</tr>
+<tr>
+<td><code>text-embedding-3-large</code></td>
+<td>3,072 dimensions</td>
+<td>8,191 tokens</td>
+<td>Managed path — best accuracy, higher cost</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Dimensions</strong> means how many numbers are in each vector. More dimensions = more detail captured about the text's meaning = better search accuracy, but more storage and slightly more cost.</p>
+<p><strong>🎯 Interview Point</strong>: "Embeddings convert text into high-dimensional vectors that capture semantic meaning. We use text-embedding-3-small (1,536 dimensions) or text-embedding-3-large (3,072 dimensions) from Azure OpenAI. Similar texts produce vectors that are mathematically close, enabling semantic search."</p>
+</blockquote>
+<h3 id="22-search-types-how-we-find-relevant-documents">2.2 Search Types — How We Find Relevant Documents</h3>
+<p>When a user asks a question, we need to find the most relevant chunks from potentially millions of indexed chunks. There are four levels of search, each building on the previous:</p>
+<h4 id="level-1-keyword-search-bm25-best-matching-25">Level 1: Keyword Search (BM25 — Best Matching 25)</h4>
+<p><strong>How it works</strong>: Matches <strong>exact words</strong> in the query against words in your documents. BM25 (Best Matching 25) is the industry-standard algorithm — it scores documents based on how often query terms appear, how rare those terms are, and how long the document is.</p>
+<pre><code>Query: &quot;termination penalties&quot;
+Finds: &quot;...termination penalties are defined in section 14.2...&quot;  ✅ (exact words match)
+Misses: &quot;...cancellation fees include...&quot;  ❌ (same meaning, different words)
+</code></pre>
+<p><strong>Strengths</strong>: Fast, exact matches, great for names/codes/IDs.
+<strong>Weakness</strong>: Cannot understand synonyms or rephrased questions.</p>
+<h4 id="level-2-vector-search-semantic-search">Level 2: Vector Search (Semantic Search)</h4>
+<p><strong>How it works</strong>: Converts both the query and documents into embedding vectors, then finds documents whose vectors are <strong>closest</strong> to the query vector. This catches <strong>meaning</strong>, not just words.</p>
+<pre><code>Query: &quot;termination penalties&quot;
+Finds: &quot;...cancellation fees include...&quot;  ✅ (different words, same meaning!)
+Misses: &quot;The termination code is TRM-001&quot;  ❌ (same word &quot;termination&quot; but different meaning)
+</code></pre>
+<p><strong>Strengths</strong>: Understands synonyms, paraphrases, and intent.
+<strong>Weakness</strong>: Can miss exact codes, IDs, or specific phrases.</p>
+<p><strong>HNSW (Hierarchical Navigable Small World)</strong>: This is the algorithm Azure AI Search uses internally to make vector search fast. Instead of comparing your query against <strong>every</strong> vector (which would be O(n) — checking all n items), HNSW builds a graph structure that finds the nearest vectors in O(log n) time. For 1 million documents, that's ~20 comparisons instead of 1,000,000.</p>
+<h4 id="level-3-hybrid-search-keyword-vector-combined">Level 3: Hybrid Search (Keyword + Vector Combined)</h4>
+<p><strong>How it works</strong>: Runs <strong>both</strong> keyword search and vector search in parallel, then combines their results using <strong>RRF (Reciprocal Rank Fusion)</strong>.</p>
+<pre><code>Query: &quot;penalties for early termination&quot;
+
+  Keyword (BM25) results:        Vector results:
+  1. &quot;termination penalties...&quot;   1. &quot;cancellation fees...&quot;
+  2. &quot;penalty clause section...&quot;  2. &quot;early exit charges...&quot;
+  3. &quot;termination notice...&quot;      3. &quot;termination penalties...&quot;
+
+  RRF combines both result lists:
+    → Documents found by BOTH methods get the highest combined score
+    → Documents found by only one method still appear, but ranked lower
+</code></pre>
+<p><strong>RRF (Reciprocal Rank Fusion) Formula</strong>:</p>
+<pre><code>Combined Score = Σ (1 / (k + rank))    where k = 60 (constant), rank = position in each result list
+</code></pre>
+<p>For example, if a document is rank 1 in keyword and rank 3 in vector:
+- Keyword contribution: 1/(60+1) = 0.0164
+- Vector contribution: 1/(60+3) = 0.0159
+- Combined RRF score: 0.0323</p>
+<p>This document scores higher than one that was rank 1 in only one method.</p>
+<p><strong>Why hybrid wins</strong>: It catches both exact-word matches AND meaning-based matches. Very few relevant documents slip through.</p>
+<h4 id="level-4-hybrid-semantic-ranking-production-standard">Level 4: Hybrid + Semantic Ranking (Production Standard)</h4>
+<p><strong>How it works</strong>: After hybrid search returns the top results, an AI model <strong>re-reads each result</strong> and re-ranks them based on true relevance to the question. This is not just word matching or vector distance — it's a deep language understanding model.</p>
+<pre><code>Hybrid returns 50 results
+     ↓
+Semantic Ranker re-reads each one
+     ↓
+Re-ordered by TRUE relevance (not just keyword/vector scores)
+     ↓
+Top 5 go to GPT-4o as context
+</code></pre>
+<p><strong>Adds ~200ms (milliseconds) latency</strong> but significantly improves answer quality.</p>
+<p><strong>Summary — Search Levels Build on Each Other:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Method</th>
+<th>What It Catches</th>
+<th>What It Misses</th>
+<th>Latency</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Keyword (BM25)</td>
+<td>Exact words, names, codes</td>
+<td>Synonyms, rephrased questions</td>
+<td>~50ms</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Vector (Semantic)</td>
+<td>Synonyms, meaning, intent</td>
+<td>Exact codes, specific phrases</td>
+<td>~100ms</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Hybrid</strong> (Keyword + Vector via RRF)</td>
+<td>Nearly everything</td>
+<td>Very few gaps</td>
+<td>~120ms</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Hybrid + Semantic Ranking</strong></td>
+<td>True relevance</td>
+<td>Almost nothing</td>
+<td>~300ms</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>🎯 Production standard for this book</strong>: <strong>Hybrid Search + Semantic Ranking</strong> (Level 4) — used in both Custom and Managed paths.</p>
+<p><strong>🎯 Interview Point</strong>: "We use hybrid search which combines BM25 keyword search with vector search using RRF (Reciprocal Rank Fusion). Semantic ranking then re-ranks results using a deep language model. This catches both exact-term and meaning-based matches with the highest relevance accuracy."</p>
+</blockquote>
+<h3 id="23-document-intelligence-extracting-text-from-documents">2.3 Document Intelligence — Extracting Text from Documents</h3>
+<p><strong>Full name</strong>: Azure AI Document Intelligence (formerly called Azure Form Recognizer)</p>
+<p><strong>What it does</strong>: Extracts text, tables, and structural information from any document format — PDFs (Portable Document Format), scanned images, Word documents, Excel spreadsheets, and more.</p>
+<p><strong>Why it matters for RAG</strong>: Before you can search a document, you need to extract its text. PDFs don't store text in a simple way — text is positioned at coordinates, tables are visual layouts, and scanned documents are just images. Document Intelligence handles all of this.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>What It Extracts</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Text</strong></td>
+<td>All text content, including scanned pages via OCR (Optical Character Recognition)</td>
+<td>A scanned contract → full text output</td>
+</tr>
+<tr>
+<td><strong>Tables</strong></td>
+<td>Rows, columns, headers — preserved as structured data</td>
+<td>A pricing table in a PDF → row-by-row data</td>
+</tr>
+<tr>
+<td><strong>Structure</strong></td>
+<td>Headings, sections, paragraphs with semantic roles (<code>title</code>, <code>sectionHeading</code>, <code>pageHeader</code>, <code>pageFooter</code>, <code>body</code>)</td>
+<td>Knows that "Section 14: Termination" is a heading, not body text</td>
+</tr>
+<tr>
+<td><strong>Key-Value Pairs</strong></td>
+<td>Field labels and their values</td>
+<td>"Invoice Number: INV-2025-001" → key="Invoice Number", value="INV-2025-001"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Models available</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Use Case</th>
+<th>What It Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prebuilt-read</code></td>
+<td>Simple text extraction</td>
+<td>Fast, text-only, no structure</td>
+</tr>
+<tr>
+<td><strong><code>prebuilt-layout</code></strong></td>
+<td><strong>Production RAG</strong> — used in this book</td>
+<td>Full structure: text + tables + headings + roles</td>
+</tr>
+<tr>
+<td><code>prebuilt-invoice</code></td>
+<td>Invoice processing</td>
+<td>Pre-trained fields for invoices</td>
+</tr>
+<tr>
+<td><code>prebuilt-receipt</code></td>
+<td>Receipt processing</td>
+<td>Pre-trained fields for receipts</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>For RAG, always use <code>prebuilt-layout</code></strong> — it gives the richest structural information, which is essential for intelligent chunking (see Section 2.4).</p>
+<p><strong>🎯 Interview Point</strong>: "We use Azure AI Document Intelligence with the prebuilt-layout model to extract text, tables, and document structure from PDFs. This gives us semantic roles like sectionHeading and body text, which enables layout-aware chunking."</p>
+</blockquote>
+<h3 id="24-chunking-splitting-documents-into-searchable-pieces">2.4 Chunking — Splitting Documents into Searchable Pieces</h3>
+<p><strong>What</strong>: Chunking is the process of splitting a long document into smaller pieces (called <strong>chunks</strong>) that can be individually indexed and searched.</p>
+<p><strong>Why we chunk</strong>: 
+1. <strong>LLM context limits</strong> — GPT-4o has a 128K token context window, but sending an entire 200-page contract would be wasteful and expensive. We only send the 5 most relevant chunks (~2,500 tokens total).
+2. <strong>Search precision</strong> — If you index an entire 200-page document as one item, searching for "termination clause" returns the entire document. With chunking, it returns just the 500-token chunk containing the termination clause.
+3. <strong>Relevance</strong> — Smaller chunks mean more precise search results. The AI gets exactly the right context, not a haystack with a needle.</p>
+<p><strong>Chunk size</strong>: 500-1,000 tokens per chunk (approximately 375-750 words or 2,000-4,000 characters).</p>
+<p><strong>Chunking Strategies:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>How It Works</th>
+<th>Best For</th>
+<th>Used In This Book?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Fixed-Size</strong></td>
+<td>Split every N characters regardless of content</td>
+<td>Simple text, logs</td>
+<td>No — too crude</td>
+</tr>
+<tr>
+<td><strong>Sentence-Based</strong></td>
+<td>Split at sentence boundaries</td>
+<td>Plain text, emails</td>
+<td>No</td>
+</tr>
+<tr>
+<td><strong>Layout-Aware</strong></td>
+<td>Use document structure (headings, paragraphs, tables) to decide where to split</td>
+<td><strong>Production RAG — PDFs, contracts, reports</strong></td>
+<td><strong>Yes (Custom Path)</strong></td>
+</tr>
+<tr>
+<td><strong>Semantic</strong></td>
+<td>AI-driven: split where the topic changes</td>
+<td>High-value documents</td>
+<td>No — too expensive at scale</td>
+</tr>
+<tr>
+<td><strong>Page-Based</strong></td>
+<td>Split by page boundaries</td>
+<td>The Managed Path indexer uses this internally</td>
+<td><strong>Yes (Managed Path)</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Critical Chunking Rules:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Never split a table across two chunks</strong></td>
+<td>A table row in one chunk and its header in another is useless</td>
+</tr>
+<tr>
+<td><strong>Exclude headers and footers</strong> (<code>pageHeader</code>, <code>pageFooter</code>)</td>
+<td>"Page 5 of 20" and "Confidential" add noise, not value</td>
+</tr>
+<tr>
+<td><strong>Use 10-20% overlap between chunks</strong></td>
+<td>If a key fact spans a chunk boundary, overlap ensures it appears fully in at least one chunk</td>
+</tr>
+<tr>
+<td><strong>Preserve metadata</strong> (filename, page number, section heading)</td>
+<td>Needed for citations: "Source: contract.pdf, Page 12, Section 14"</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example — How a 30-page contract gets chunked:</strong></p>
+<pre><code>30-page contract (PDF)
+     ↓
+Document Intelligence extracts text + structure
+     ↓
+42 chunks created:
+  Chunk 1:  &quot;1. DEFINITIONS — In this agreement...&quot; (800 tokens)
+  Chunk 2:  &quot;2. SCOPE OF SERVICES — The vendor shall...&quot; (750 tokens)
+  ...
+  Chunk 14: &quot;14. TERMINATION — Either party may terminate...&quot; (600 tokens)
+  ...
+  Chunk 42: &quot;APPENDIX C — Pricing Schedule [TABLE]...&quot; (900 tokens)
+     ↓
+Each chunk gets: text + embedding vector + metadata (title, page, section)
+     ↓
+All 42 chunks indexed in Azure AI Search
+</code></pre>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "We use layout-aware chunking in the custom path and page-based chunking in the managed path. Chunk size is 500-1,000 tokens with 10-20% overlap. We never split tables across chunks, and we exclude headers/footers to reduce noise."</p>
+</blockquote>
+<h3 id="25-tokens-what-ai-models-actually-process">2.5 Tokens — What AI Models Actually Process</h3>
+<p><strong>What</strong>: A token is the smallest unit that an AI model reads and generates. It is NOT the same as a word or a character — it's somewhere in between.</p>
+<p><strong>Approximate conversions:</strong>
+- 1 token ≈ 4 characters ≈ 0.75 words
+- 100 tokens ≈ 75 words
+- 1,000 tokens ≈ 750 words ≈ about 1.5 pages of text</p>
+<p><strong>Why tokens matter</strong>: Every API (Application Programming Interface) call to Azure OpenAI is billed per token. Both the <strong>input</strong> (your prompt + context) and the <strong>output</strong> (the model's answer) count.</p>
+<p><strong>Models and token limits used in this book:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Type</th>
+<th>Context Window</th>
+<th>Cost per 1M Input Tokens</th>
+<th>Cost per 1M Output Tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPT-4o (Generative Pre-trained Transformer 4o)</td>
+<td>Chat / Answer generation</td>
+<td>128,000 tokens</td>
+<td>$2.50</td>
+<td>$10.00</td>
+</tr>
+<tr>
+<td>GPT-4o-mini</td>
+<td>Chat / Answer generation (cheaper)</td>
+<td>128,000 tokens</td>
+<td>$0.15</td>
+<td>$0.60</td>
+</tr>
+<tr>
+<td>text-embedding-3-small</td>
+<td>Embedding generation</td>
+<td>8,191 tokens</td>
+<td>$0.02</td>
+<td>N/A (embeddings only)</td>
+</tr>
+<tr>
+<td>text-embedding-3-large</td>
+<td>Embedding generation</td>
+<td>8,191 tokens</td>
+<td>$0.13</td>
+<td>N/A (embeddings only)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Typical RAG query token breakdown:</strong></p>
+<pre><code>System prompt:            ~200 tokens   (instructions to the AI)
+User question:            ~30 tokens    (&quot;What are the termination penalties?&quot;)
+Context (5 chunks):       ~2,500 tokens (the 5 most relevant chunks)
+─────────────────────────────────────
+Total INPUT:              ~2,730 tokens
+AI answer OUTPUT:         ~500 tokens
+─────────────────────────────────────
+Total per query:          ~3,230 tokens
+
+Cost per query (GPT-4o):
+  Input:  2,730 / 1,000,000 × $2.50  = $0.0068
+  Output:   500 / 1,000,000 × $10.00 = $0.0050
+  ────────────────────────────────────────────────
+  Total:  ~$0.012 per query  (~₹1 per query)
+</code></pre>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "A typical RAG query costs about $0.012 with GPT-4o. The input includes ~200 tokens for the system prompt, ~30 for the question, and ~2,500 for the top 5 retrieved chunks. The output is ~500 tokens for the answer."</p>
+</blockquote>
+<h3 id="26-azure-services-used-in-this-book-complete-map">2.6 Azure Services Used in This Book — Complete Map</h3>
+<blockquote>
+<p>This section maps every Azure service used in this book, what it does, and which path uses it.</p>
+</blockquote>
+<table>
+<thead>
+<tr>
+<th>Azure Service</th>
+<th>Full Name</th>
+<th>What It Does in RAG</th>
+<th>Custom Path</th>
+<th>Managed Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Azure AI Search</strong></td>
+<td>Azure AI Search (formerly Azure Cognitive Search)</td>
+<td>Stores and searches document chunks using keyword, vector, and hybrid search</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Azure OpenAI</strong></td>
+<td>Azure OpenAI Service</td>
+<td>Hosts GPT-4o (chat/answers) and embedding models (text-to-vector)</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Azure Blob Storage</strong></td>
+<td>Azure Blob (Binary Large Object) Storage</td>
+<td>Stores uploaded PDF documents</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Azure AI Document Intelligence</strong></td>
+<td>Azure AI Document Intelligence (formerly Form Recognizer)</td>
+<td>Extracts text, tables, and structure from PDFs</td>
+<td>✅</td>
+<td>❌ (indexer does it)</td>
+</tr>
+<tr>
+<td><strong>Azure App Service</strong></td>
+<td>Azure App Service</td>
+<td>Hosts the .NET Web API (Application Programming Interface)</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Azure Key Vault</strong></td>
+<td>Azure Key Vault</td>
+<td>Stores secrets, connection strings, API keys securely</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Azure Monitor / Application Insights</strong></td>
+<td>Azure Monitor with Application Insights</td>
+<td>Logging, metrics, distributed tracing, alerting</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><strong>Microsoft Entra ID</strong></td>
+<td>Microsoft Entra ID (formerly Azure Active Directory / Azure AD)</td>
+<td>Authentication and Managed Identity (no passwords in code)</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+</tbody>
+</table>
+<h3 id="27-key-terminology-quick-reference">2.7 Key Terminology Quick Reference</h3>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Full Form</th>
+<th>Simple Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>RAG</strong></td>
+<td>Retrieval-Augmented Generation</td>
+<td>Design pattern: retrieve docs → augment prompt → generate answer</td>
+</tr>
+<tr>
+<td><strong>LLM</strong></td>
+<td>Large Language Model</td>
+<td>AI model trained on massive text data (e.g., GPT-4o)</td>
+</tr>
+<tr>
+<td><strong>GPT</strong></td>
+<td>Generative Pre-trained Transformer</td>
+<td>Type of LLM by OpenAI — generates human-like text</td>
+</tr>
+<tr>
+<td><strong>API</strong></td>
+<td>Application Programming Interface</td>
+<td>A way for programs to communicate (your app calls Azure OpenAI's API)</td>
+</tr>
+<tr>
+<td><strong>REST</strong></td>
+<td>Representational State Transfer</td>
+<td>An API style using HTTP methods (GET, POST, PUT, DELETE)</td>
+</tr>
+<tr>
+<td><strong>SDK</strong></td>
+<td>Software Development Kit</td>
+<td>Library/package that simplifies API calls (e.g., <code>Azure.Search.Documents</code> NuGet package)</td>
+</tr>
+<tr>
+<td><strong>NuGet</strong></td>
+<td>NuGet Package Manager</td>
+<td>.NET's package manager (like npm for JavaScript)</td>
+</tr>
+<tr>
+<td><strong>BM25</strong></td>
+<td>Best Matching 25</td>
+<td>Industry-standard keyword search algorithm</td>
+</tr>
+<tr>
+<td><strong>RRF</strong></td>
+<td>Reciprocal Rank Fusion</td>
+<td>Algorithm that combines results from multiple search methods</td>
+</tr>
+<tr>
+<td><strong>HNSW</strong></td>
+<td>Hierarchical Navigable Small World</td>
+<td>Graph algorithm for fast vector search — O(log n) instead of O(n)</td>
+</tr>
+<tr>
+<td><strong>OCR</strong></td>
+<td>Optical Character Recognition</td>
+<td>Converting scanned images/photos of text into actual text</td>
+</tr>
+<tr>
+<td><strong>PDF</strong></td>
+<td>Portable Document Format</td>
+<td>Common document format — not plain text, needs extraction</td>
+</tr>
+<tr>
+<td><strong>RBAC</strong></td>
+<td>Role-Based Access Control</td>
+<td>Granting permissions based on roles (e.g., "Search Index Data Reader")</td>
+</tr>
+<tr>
+<td><strong>HTTPS</strong></td>
+<td>Hypertext Transfer Protocol Secure</td>
+<td>Encrypted communication between your app and Azure services</td>
+</tr>
+<tr>
+<td><strong>CI/CD</strong></td>
+<td>Continuous Integration / Continuous Deployment</td>
+<td>Automated build, test, and deploy pipelines (e.g., GitHub Actions)</td>
+</tr>
+<tr>
+<td><strong>IaC</strong></td>
+<td>Infrastructure as Code</td>
+<td>Defining cloud resources in code files instead of clicking in portal</td>
+</tr>
+<tr>
+<td><strong>GDPR</strong></td>
+<td>General Data Protection Regulation</td>
+<td>EU data privacy law</td>
+</tr>
+<tr>
+<td><strong>SOC 2</strong></td>
+<td>System and Organization Controls 2</td>
+<td>Security compliance standard for service organizations</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="3-end-to-end-architecture">3. End-to-End Architecture</h2>
+<h3 id="31-system-overview">3.1 System Overview</h3>
+<p>This is the complete architecture of the RAG system you will build. Every box is an Azure service. The arrows show data flow.</p>
+<pre><code>                          USERS (Browser / Mobile / API Client)
+                                        │
+                                   HTTPS request
+                                        │
+                                        ▼
+                        ┌──────────────────────────────┐
+                        │  .NET 8 Web API               │
+                        │  (Hosted on Azure App Service) │
+                        │                                │
+                        │  1. Receives user question      │
+                        │  2. Calls Azure AI Search       │
+                        │  3. Sends context to GPT-4o     │
+                        │  4. Returns answer + citations   │
+                        └──────────┬───────────────────────┘
+                                   │
+               ┌───────────┬───────┴───────┬──────────┬────────────┐
+               │           │               │          │            │
+               ▼           ▼               ▼          ▼            ▼
+         Blob Storage  Doc Intel      Azure OpenAI  AI Search  Key Vault
+         (store PDFs)  (extract text) (GPT + Embed) (index &amp;   (secrets &amp;
+                                                     search)    config)
+</code></pre>
+<p><strong>How the pieces connect:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Role</th>
+<th>Analogy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Blob Storage</strong></td>
+<td>Stores the original PDF files</td>
+<td>The filing cabinet</td>
+</tr>
+<tr>
+<td><strong>Document Intelligence</strong></td>
+<td>Extracts text/tables from PDFs (Custom Path only)</td>
+<td>The person who reads and transcribes documents</td>
+</tr>
+<tr>
+<td><strong>Azure OpenAI</strong></td>
+<td>Generates embeddings AND final answers</td>
+<td>The brain — both for indexing and answering</td>
+</tr>
+<tr>
+<td><strong>Azure AI Search</strong></td>
+<td>Stores chunks + vectors, runs search queries</td>
+<td>The searchable library catalog</td>
+</tr>
+<tr>
+<td><strong>Key Vault</strong></td>
+<td>Stores secrets securely (accessed via Managed Identity)</td>
+<td>The locked safe</td>
+</tr>
+<tr>
+<td><strong>App Service</strong></td>
+<td>Hosts the .NET Web API that users call</td>
+<td>The front desk</td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-two-pipelines-ingestion-and-query">3.2 Two Pipelines — Ingestion and Query</h3>
+<p>Every RAG system has exactly <strong>two pipelines</strong>. They are separate — ingestion runs in the background; query runs on every user request.</p>
+<p><strong>Pipeline 1: Ingestion (Document Processing) — Runs Once Per Document</strong></p>
+<pre><code>Upload PDF to Blob Storage
+        │
+        ▼
+Document Intelligence extracts text, tables, and structure
+  (Custom Path: your .NET code calls Doc Intel API)
+  (Managed Path: the indexer's built-in document cracking does this)
+        │
+        ▼
+Chunking splits the text into 500-1,000 token pieces
+  (Custom Path: your .NET code does layout-aware chunking)
+  (Managed Path: the SplitSkill does page-based chunking)
+        │
+        ▼
+Embedding converts each chunk into a vector (list of numbers)
+  (Custom Path: your .NET code calls Azure OpenAI embedding API)
+  (Managed Path: the AzureOpenAIEmbeddingSkill does this)
+        │
+        ▼
+Azure AI Search stores each chunk as a document:
+  { chunk_id, text, embedding_vector, title, page_number, category }
+</code></pre>
+<p><strong>Pipeline 2: Query (User Asks a Question) — Runs On Every Request</strong></p>
+<pre><code>User asks: &quot;What are the termination penalties?&quot;
+        │
+        ▼
+.NET Web API receives the HTTP request
+        │
+        ▼
+Hybrid Search (keyword BM25 + vector) finds relevant chunks
+        │
+        ▼
+Semantic Ranking re-orders results by true relevance
+        │
+        ▼
+Top 5 chunks selected and formatted as &quot;context&quot;
+        │
+        ▼
+GPT-4o receives: system prompt + context (5 chunks) + user question
+        │
+        ▼
+GPT-4o generates answer using ONLY the provided context
+        │
+        ▼
+Response returned: { answer, citations: [{source, page, section}], token_usage }
+</code></pre>
+<h3 id="33-custom-path-vs-managed-path-overview">3.3 Custom Path vs Managed Path — Overview</h3>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Custom Code Path (Part 2)</th>
+<th>Managed Path (Part 3)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ingestion</strong></td>
+<td>You write all C# code: extract, chunk, embed, index</td>
+<td>Azure AI Search indexer + skillset handles everything</td>
+</tr>
+<tr>
+<td><strong>Query</strong></td>
+<td>You write the query + chat code</td>
+<td>You write the query + chat code (same)</td>
+</tr>
+<tr>
+<td><strong>Control</strong></td>
+<td>Full control over every step</td>
+<td>Less control, but less code to maintain</td>
+</tr>
+<tr>
+<td><strong>Code lines</strong></td>
+<td>~1,500 lines of C#</td>
+<td>~500 lines of C# (query only)</td>
+</tr>
+<tr>
+<td><strong>Best for</strong></td>
+<td>Learning deeply, custom logic, interviews</td>
+<td>Production speed, automatic scheduling</td>
+</tr>
+<tr>
+<td><strong>Scheduling</strong></td>
+<td>You trigger ingestion (CI/CD or manual)</td>
+<td>Indexer runs on a schedule (e.g., every 5 minutes)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Both paths produce the same end result: a searchable index of document chunks that your .NET API queries to generate AI answers.</p>
+</blockquote>
+<h3 id="34-real-numbers-what-to-expect">3.4 Real Numbers — What to Expect</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Ingestion (30-page PDF)</th>
+<th>Query (Single Question)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Time</strong></td>
+<td>~20 seconds</td>
+<td>~2-4 seconds</td>
+</tr>
+<tr>
+<td><strong>Cost</strong></td>
+<td>~$0.05 (embedding all chunks)</td>
+<td>~$0.012 (search + GPT-4o answer)</td>
+</tr>
+<tr>
+<td><strong>Output</strong></td>
+<td>~42 indexed chunks in AI Search</td>
+<td>1 answer with citations</td>
+</tr>
+<tr>
+<td><strong>API calls</strong></td>
+<td>1 Doc Intel + 42 embedding + 42 index</td>
+<td>1 search + 1 GPT-4o</td>
+</tr>
+</tbody>
+</table>
+<p><strong>At scale — 10,000 documents:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total chunks</td>
+<td>~400,000</td>
+</tr>
+<tr>
+<td>Index size</td>
+<td>~2 GB (Basic tier handles up to 15 GB)</td>
+</tr>
+<tr>
+<td>Query latency (P95)</td>
+<td>~3 seconds</td>
+</tr>
+<tr>
+<td>Monthly cost (1,000 queries/day)</td>
+<td>~$500-700/month (see Chapter 18 for full breakdown)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "Our RAG system processes a 30-page PDF in about 20 seconds, creating roughly 42 chunks. Each query takes 2-4 seconds and costs about $0.012. The system scales to 400K+ chunks on a Basic tier search service."</p>
+</blockquote>
+<hr>
+<h1 id="part-2-complete-custom-code-path-standalone">Part 2: Complete Custom Code Path (Standalone)</h1>
+<blockquote>
+<p><strong>Start here if</strong>: You want to understand every piece of RAG, write all services yourself, and learn what happens at each step.<br>
+<strong>What you build</strong>: Full ingestion pipeline + query pipeline in C#<br>
+<strong>Duration</strong>: ~4-5 hours to complete all steps<br>
+<strong>Prerequisite</strong>: Part 1 (concepts only)</p>
+</blockquote>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="4-azure-setup-custom-path">4. Azure Setup — Custom Path</h2>
+<h3 id="41-what-you-need-to-create">4.1 What You Need to Create</h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Resource</th>
+<th>Purpose</th>
+<th>SKU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Resource Group</td>
+<td>Container for all resources</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Azure AI Search</td>
+<td>Index and search your documents</td>
+<td>Basic ($74/mo)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Azure OpenAI</td>
+<td>GPT-4o + Embeddings</td>
+<td>Standard S0</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Azure Storage (Blob)</td>
+<td>Store uploaded documents</td>
+<td>Standard LRS</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Document Intelligence</td>
+<td>Extract text from PDFs</td>
+<td>Standard S0</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Key Vault</td>
+<td>Store API keys securely</td>
+<td>Standard</td>
+</tr>
+</tbody>
+</table>
+<h3 id="42-step-by-step-portal-setup">4.2 Step-by-Step Portal Setup</h3>
+<h4 id="step-1-create-resource-group">Step 1: Create Resource Group</h4>
+<pre><code>Portal &gt; Resource Groups &gt; Create
+  Subscription:    [Your subscription]
+  Resource Group:  rg-rag-custom-dev
+  Region:          Central India
+  &gt; Review + Create &gt; Create
+</code></pre>
+<h4 id="step-2-create-azure-ai-search">Step 2: Create Azure AI Search</h4>
+<pre><code>Portal &gt; &quot;Azure AI Search&quot; &gt; Create
+  Resource Group:  rg-rag-custom-dev
+  Service name:    search-rag-custom-[unique]
+  Location:        Central India
+  Pricing tier:    Basic
+  &gt; Review + Create &gt; Create
+
+After creation:
+  Go to resource &gt; Settings &gt; Keys
+  Copy: Admin Key, Query Key, Endpoint URL
+</code></pre>
+<blockquote>
+<p><strong>Why Basic, not Free?</strong> Free tier: 1 index, 50 MB, no semantic ranker. Basic: 15 indexes, 2 GB, semantic ranker enabled. Minimum for a real project.</p>
+</blockquote>
+<h4 id="step-3-create-azure-openai">Step 3: Create Azure OpenAI</h4>
+<pre><code>Portal &gt; &quot;Azure OpenAI&quot; &gt; Create
+  Resource Group:  rg-rag-custom-dev
+  Region:          Central India
+  Name:            openai-rag-custom-[unique]
+  Pricing:         Standard S0
+  &gt; Review + Create &gt; Create
+
+After creation:
+  Go to resource &gt; Model Deployments &gt; Deploy Model:
+    Model 1: gpt-4o          Deployment name: gpt-4o
+    Model 2: text-embedding-3-small  Deployment name: text-embedding-3-small
+
+  Go to Keys and Endpoint:
+    Copy: Key 1, Endpoint
+</code></pre>
+<h4 id="step-4-create-storage-account">Step 4: Create Storage Account</h4>
+<pre><code>Portal &gt; &quot;Storage accounts&quot; &gt; Create
+  Resource Group:  rg-rag-custom-dev
+  Name:            stragcustom[unique]
+  Region:          Central India
+  Performance:     Standard
+  Redundancy:      LRS
+  &gt; Review + Create &gt; Create
+
+After creation:
+  Go to resource &gt; Data storage &gt; Containers &gt; + Container
+    Name: documents
+    Access: Private
+
+  Go to Security + networking &gt; Access keys
+    Copy: Connection string
+</code></pre>
+<h4 id="step-5-create-document-intelligence">Step 5: Create Document Intelligence</h4>
+<pre><code>Portal &gt; &quot;Document Intelligence&quot; &gt; Create
+  Resource Group:  rg-rag-custom-dev
+  Region:          Central India
+  Name:            docint-rag-custom-[unique]
+  Pricing:         Standard S0
+  &gt; Review + Create &gt; Create
+
+After creation:
+  Go to Keys and Endpoint:
+    Copy: Key 1, Endpoint
+</code></pre>
+<h4 id="step-6-create-key-vault">Step 6: Create Key Vault</h4>
+<pre><code>Portal &gt; &quot;Key Vault&quot; &gt; Create
+  Resource Group:  rg-rag-custom-dev
+  Name:            kv-rag-custom-[unique]
+  Region:          Central India
+  Pricing:         Standard
+  &gt; Review + Create &gt; Create
+
+After creation:
+  Go to Secrets &gt; + Generate/Import:
+    Add each secret:
+      SearchApiKey          = [your search admin key]
+      SearchEndpoint        = [your search endpoint]
+      OpenAIApiKey          = [your openai key]
+      OpenAIEndpoint        = [your openai endpoint]
+      StorageConnection     = [your storage connection string]
+      DocIntelligenceKey    = [your doc intelligence key]
+      DocIntelligenceEndpoint = [your doc intelligence endpoint]
+</code></pre>
+<h3 id="43-collect-your-configuration">4.3 Collect Your Configuration</h3>
+<p>Save these — you need them in the next chapter:</p>
+<pre><code>Search Endpoint:           https://search-rag-custom-xxx.search.windows.net
+Search Admin Key:          xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+OpenAI Endpoint:           https://openai-rag-custom-xxx.openai.azure.com/
+OpenAI Key:                xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+Storage Connection:        DefaultEndpointsProtocol=https;AccountName=...
+Doc Intelligence Endpoint: https://docint-rag-custom-xxx.cognitiveservices.azure.com/
+Doc Intelligence Key:      xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+</code></pre>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="5-net-project-setup">5. .NET Project Setup</h2>
+<h3 id="51-create-the-project">5.1 Create the Project</h3>
+<pre><code class="language-bash">dotnet new webapi -n AzureRAG.Custom -o AzureRAG.Custom
+cd AzureRAG.Custom
+</code></pre>
+<h3 id="52-install-nuget-packages">5.2 Install NuGet Packages</h3>
+<pre><code class="language-bash">dotnet add package Azure.AI.OpenAI --version 2.1.0
+dotnet add package Azure.AI.FormRecognizer --version 4.1.0
+dotnet add package Azure.Search.Documents --version 11.6.0
+dotnet add package Azure.Storage.Blobs --version 12.19.1
+dotnet add package Azure.Identity --version 1.13.1
+dotnet add package Azure.Security.KeyVault.Secrets --version 4.7.0
+dotnet add package Microsoft.Extensions.Http.Resilience --version 8.0.0
+dotnet add package Microsoft.Extensions.Caching.Memory --version 8.0.0
+</code></pre>
+<h3 id="53-project-structure">5.3 Project Structure</h3>
+<pre><code>AzureRAG.Custom/
+  Controllers/
+    DocumentsController.cs     ← Upload + ingest documents
+    QueryController.cs         ← Ask questions
+    HealthController.cs        ← Health check endpoint
+  Services/
+    ExtractionService.cs       ← Document Intelligence
+    ChunkingService.cs         ← Smart chunking
+    EmbeddingService.cs        ← Azure OpenAI embeddings
+    SearchIndexService.cs      ← Create/manage search index
+    SearchService.cs           ← Hybrid search + ranking
+    RagService.cs              ← Orchestrate search → GPT
+    BlobStorageService.cs      ← Upload/download files
+  Models/
+    DocumentChunk.cs           ← Core data model
+    SearchRequest.cs           ← Query request
+    SearchResponse.cs          ← Query response with citations
+  Program.cs                   ← DI registration
+  appsettings.json             ← Config (non-secret)
+  appsettings.Development.json ← Local dev overrides
+</code></pre>
+<h3 id="54-configuration">5.4 Configuration</h3>
+<p><strong>appsettings.json</strong> — safe, non-secret values:</p>
+<pre><code class="language-json">{
+  &quot;AzureSearch&quot;: {
+    &quot;Endpoint&quot;: &quot;https://search-rag-custom-xxx.search.windows.net&quot;,
+    &quot;IndexName&quot;: &quot;rag-index&quot;,
+    &quot;SemanticConfigName&quot;: &quot;rag-semantic-config&quot;
+  },
+  &quot;AzureOpenAI&quot;: {
+    &quot;Endpoint&quot;: &quot;https://openai-rag-custom-xxx.openai.azure.com/&quot;,
+    &quot;ChatDeployment&quot;: &quot;gpt-4o&quot;,
+    &quot;EmbeddingDeployment&quot;: &quot;text-embedding-3-small&quot;,
+    &quot;EmbeddingDimensions&quot;: 1536
+  },
+  &quot;DocumentIntelligence&quot;: {
+    &quot;Endpoint&quot;: &quot;https://docint-rag-custom-xxx.cognitiveservices.azure.com/&quot;
+  },
+  &quot;ChunkingOptions&quot;: {
+    &quot;MaxTokensPerChunk&quot;: 512,
+    &quot;OverlapTokens&quot;: 50,
+    &quot;ExcludeRoles&quot;: [ &quot;pageHeader&quot;, &quot;pageFooter&quot;, &quot;pageNumber&quot; ]
+  }
+}
+</code></pre>
+<p><strong>appsettings.Development.json</strong> — API keys for local dev only:</p>
+<pre><code class="language-json">{
+  &quot;AzureSearch&quot;: {
+    &quot;ApiKey&quot;: &quot;your-search-admin-key&quot;
+  },
+  &quot;AzureOpenAI&quot;: {
+    &quot;ApiKey&quot;: &quot;your-openai-key&quot;
+  },
+  &quot;DocumentIntelligence&quot;: {
+    &quot;ApiKey&quot;: &quot;your-doc-intelligence-key&quot;
+  },
+  &quot;BlobStorage&quot;: {
+    &quot;ConnectionString&quot;: &quot;your-storage-connection-string&quot;
+  }
+}
+</code></pre>
+<blockquote>
+<p><strong>Security</strong>: <code>appsettings.Development.json</code> is in <code>.gitignore</code>. Production uses Key Vault via Managed Identity (Chapter 10).</p>
+</blockquote>
+<h3 id="55-core-models">5.5 Core Models</h3>
+<p><strong>DocumentChunk.cs</strong>:</p>
+<pre><code class="language-csharp">using Azure.Search.Documents.Indexes;
+using Azure.Search.Documents.Indexes.Models;
+
+public class DocumentChunk
+{
+    [SimpleField(IsKey = true, IsFilterable = true)]
+    public string ChunkId { get; set; } = string.Empty;
+
+    [SearchableField(AnalyzerName = &quot;en.microsoft&quot;)]
+    public string Content { get; set; } = string.Empty;
+
+    [SearchableField(AnalyzerName = &quot;en.microsoft&quot;)]
+    public string Title { get; set; } = string.Empty;
+
+    [VectorSearchField(
+        VectorSearchDimensions = 1536,
+        VectorSearchProfileName = &quot;vector-profile&quot;)]
+    public ReadOnlyMemory&lt;float&gt;? ContentVector { get; set; }
+
+    [SimpleField(IsFilterable = true, IsFacetable = true)]
+    public string Category { get; set; } = string.Empty;
+
+    [SimpleField(IsFilterable = true)]
+    public string SourceDocument { get; set; } = string.Empty;
+
+    [SimpleField(IsFilterable = true)]
+    public int PageNumber { get; set; }
+
+    [SimpleField(IsFilterable = true)]
+    public int ChunkIndex { get; set; }
+
+    [SimpleField(IsFilterable = true)]
+    public DateTimeOffset UploadedAt { get; set; }
+
+    [SimpleField(IsFilterable = true, IsFacetable = true)]
+    public string DocumentType { get; set; } = string.Empty;
+}
+</code></pre>
+<p><strong>SearchRequest.cs</strong> / <strong>SearchResponse.cs</strong>:</p>
+<pre><code class="language-csharp">public class SearchRequest
+{
+    public string Query { get; set; } = string.Empty;
+    public string? Category { get; set; }
+    public int TopResults { get; set; } = 5;
+    public bool UseSemanticRanking { get; set; } = true;
+}
+
+public class SearchResponse
+{
+    public string Answer { get; set; } = string.Empty;
+    public List&lt;Citation&gt; Citations { get; set; } = new();
+    public double ConfidenceScore { get; set; }
+    public TokenUsage Tokens { get; set; } = new();
+}
+
+public class Citation
+{
+    public string Content { get; set; } = string.Empty;
+    public string SourceDocument { get; set; } = string.Empty;
+    public int PageNumber { get; set; }
+    public double RelevanceScore { get; set; }
+}
+
+public class TokenUsage
+{
+    public int PromptTokens { get; set; }
+    public int CompletionTokens { get; set; }
+    public int TotalTokens { get; set; }
+    public decimal EstimatedCost { get; set; }
+}
+</code></pre>
+<h3 id="56-programcs-service-registration">5.6 Program.cs — Service Registration</h3>
+<pre><code class="language-csharp">using Azure;
+using Azure.AI.OpenAI;
+using Azure.Identity;
+using Azure.Search.Documents;
+using Azure.Search.Documents.Indexes;
+using Azure.Storage.Blobs;
+using Microsoft.Extensions.Azure;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Azure AI Search
+builder.Services.AddSingleton(sp =&gt;
+{
+    var config = builder.Configuration.GetSection(&quot;AzureSearch&quot;);
+    var endpoint = new Uri(config[&quot;Endpoint&quot;]!);
+
+    // Use API key in development, Managed Identity in production
+    if (!string.IsNullOrEmpty(config[&quot;ApiKey&quot;]))
+        return new SearchClient(endpoint, config[&quot;IndexName&quot;]!, new AzureKeyCredential(config[&quot;ApiKey&quot;]!));
+
+    return new SearchClient(endpoint, config[&quot;IndexName&quot;]!, new DefaultAzureCredential());
+});
+
+builder.Services.AddSingleton(sp =&gt;
+{
+    var config = builder.Configuration.GetSection(&quot;AzureSearch&quot;);
+    var endpoint = new Uri(config[&quot;Endpoint&quot;]!);
+
+    if (!string.IsNullOrEmpty(config[&quot;ApiKey&quot;]))
+        return new SearchIndexClient(endpoint, new AzureKeyCredential(config[&quot;ApiKey&quot;]!));
+
+    return new SearchIndexClient(endpoint, new DefaultAzureCredential());
+});
+
+// Azure OpenAI
+builder.Services.AddSingleton(sp =&gt;
+{
+    var config = builder.Configuration.GetSection(&quot;AzureOpenAI&quot;);
+    var endpoint = new Uri(config[&quot;Endpoint&quot;]!);
+
+    if (!string.IsNullOrEmpty(config[&quot;ApiKey&quot;]))
+        return new AzureOpenAIClient(endpoint, new AzureKeyCredential(config[&quot;ApiKey&quot;]!));
+
+    return new AzureOpenAIClient(endpoint, new DefaultAzureCredential());
+});
+
+// Blob Storage
+builder.Services.AddSingleton(sp =&gt;
+{
+    var connStr = builder.Configuration[&quot;BlobStorage:ConnectionString&quot;];
+    if (!string.IsNullOrEmpty(connStr))
+        return new BlobServiceClient(connStr);
+
+    // Use Managed Identity in production
+    var endpoint = new Uri(builder.Configuration[&quot;BlobStorage:Endpoint&quot;]!);
+    return new BlobServiceClient(endpoint, new DefaultAzureCredential());
+});
+
+// Application services
+builder.Services.AddSingleton&lt;ExtractionService&gt;();
+builder.Services.AddSingleton&lt;ChunkingService&gt;();
+builder.Services.AddSingleton&lt;EmbeddingService&gt;();
+builder.Services.AddSingleton&lt;SearchIndexService&gt;();
+builder.Services.AddSingleton&lt;SearchService&gt;();
+builder.Services.AddSingleton&lt;RagService&gt;();
+builder.Services.AddSingleton&lt;BlobStorageService&gt;();
+
+builder.Services.AddMemoryCache();
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+app.UseSwagger();
+app.UseSwaggerUI();
+app.MapControllers();
+
+app.Run();
+</code></pre>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="6-build-the-ingestion-pipeline">6. Build the Ingestion Pipeline</h2>
+<blockquote>
+<p>This is <strong>the heart of the Custom Code path</strong>. You write every service that processes documents from upload to indexed search chunks.</p>
+</blockquote>
+<h3 id="61-flow-overview">6.1 Flow Overview</h3>
+<pre><code>PDF Upload → Blob Storage → Document Intelligence → Chunking → Embedding → Search Index
+</code></pre>
+<h3 id="62-blobstorageservice-store-documents">6.2 BlobStorageService — Store Documents</h3>
+<pre><code class="language-csharp">public class BlobStorageService
+{
+    private readonly BlobServiceClient _blobClient;
+    private const string ContainerName = &quot;documents&quot;;
+
+    public BlobStorageService(BlobServiceClient blobClient)
+    {
+        _blobClient = blobClient;
+    }
+
+    public async Task&lt;string&gt; UploadAsync(Stream content, string fileName, string contentType)
+    {
+        var container = _blobClient.GetBlobContainerClient(ContainerName);
+        await container.CreateIfNotExistsAsync();
+
+        var blobName = $&quot;{DateTime.UtcNow:yyyy/MM/dd}/{Guid.NewGuid()}/{fileName}&quot;;
+        var blob = container.GetBlobClient(blobName);
+
+        await blob.UploadAsync(content, new Azure.Storage.Blobs.Models.BlobHttpHeaders
+        {
+            ContentType = contentType
+        });
+
+        return blob.Uri.ToString();
+    }
+
+    public async Task&lt;Stream&gt; DownloadAsync(string blobUri)
+    {
+        var blob = new Azure.Storage.Blobs.BlobClient(new Uri(blobUri));
+        var download = await blob.DownloadStreamingAsync();
+        return download.Value.Content;
+    }
+}
+</code></pre>
+<h3 id="63-extractionservice-extract-text-from-pdfs">6.3 ExtractionService — Extract Text from PDFs</h3>
+<p>This is where Document Intelligence turns PDFs into structured text.</p>
+<pre><code class="language-csharp">using Azure;
+using Azure.AI.FormRecognizer.DocumentAnalysis;
+
+public class ExtractionService
+{
+    private readonly DocumentAnalysisClient _client;
+
+    public ExtractionService(IConfiguration config)
+    {
+        var endpoint = new Uri(config[&quot;DocumentIntelligence:Endpoint&quot;]!);
+        var key = config[&quot;DocumentIntelligence:ApiKey&quot;];
+
+        _client = !string.IsNullOrEmpty(key)
+            ? new DocumentAnalysisClient(endpoint, new AzureKeyCredential(key))
+            : new DocumentAnalysisClient(endpoint, new Azure.Identity.DefaultAzureCredential());
+    }
+
+    public async Task&lt;ExtractionResult&gt; ExtractAsync(Stream document, string fileName)
+    {
+        // Use prebuilt-layout for richest structure
+        var operation = await _client.AnalyzeDocumentAsync(
+            WaitUntil.Completed,
+            &quot;prebuilt-layout&quot;,
+            document);
+
+        var result = operation.Value;
+        var pages = new List&lt;PageContent&gt;();
+
+        foreach (var page in result.Pages)
+        {
+            var paragraphs = result.Paragraphs
+                .Where(p =&gt; p.BoundingRegions.Any(r =&gt; r.PageNumber == page.PageNumber))
+                .Select(p =&gt; new ParagraphContent
+                {
+                    Text = p.Content,
+                    Role = p.Role ?? &quot;body&quot;,
+                    PageNumber = page.PageNumber
+                })
+                .ToList();
+
+            var tables = result.Tables
+                .Where(t =&gt; t.BoundingRegions.Any(r =&gt; r.PageNumber == page.PageNumber))
+                .Select(ConvertTable)
+                .ToList();
+
+            pages.Add(new PageContent
+            {
+                PageNumber = page.PageNumber,
+                Paragraphs = paragraphs,
+                Tables = tables
+            });
+        }
+
+        return new ExtractionResult
+        {
+            FileName = fileName,
+            Pages = pages,
+            TotalPages = result.Pages.Count
+        };
+    }
+
+    private TableContent ConvertTable(DocumentTable table)
+    {
+        var rows = new List&lt;List&lt;string&gt;&gt;();
+        var maxRow = table.Cells.Max(c =&gt; c.RowIndex);
+        var maxCol = table.Cells.Max(c =&gt; c.ColumnIndex);
+
+        for (int r = 0; r &lt;= maxRow; r++)
+        {
+            var row = new List&lt;string&gt;();
+            for (int c = 0; c &lt;= maxCol; c++)
+            {
+                var cell = table.Cells.FirstOrDefault(x =&gt; x.RowIndex == r &amp;&amp; x.ColumnIndex == c);
+                row.Add(cell?.Content ?? &quot;&quot;);
+            }
+            rows.Add(row);
+        }
+
+        return new TableContent
+        {
+            Rows = rows,
+            AsMarkdown = ConvertTableToMarkdown(rows)
+        };
+    }
+
+    private string ConvertTableToMarkdown(List&lt;List&lt;string&gt;&gt; rows)
+    {
+        if (rows.Count == 0) return string.Empty;
+        var sb = new System.Text.StringBuilder();
+        // Header
+        sb.AppendLine(&quot;| &quot; + string.Join(&quot; | &quot;, rows[0]) + &quot; |&quot;);
+        sb.AppendLine(&quot;| &quot; + string.Join(&quot; | &quot;, rows[0].Select(_ =&gt; &quot;---&quot;)) + &quot; |&quot;);
+        // Data rows
+        for (int i = 1; i &lt; rows.Count; i++)
+            sb.AppendLine(&quot;| &quot; + string.Join(&quot; | &quot;, rows[i]) + &quot; |&quot;);
+        return sb.ToString();
+    }
+}
+
+// Supporting models
+public class ExtractionResult
+{
+    public string FileName { get; set; } = &quot;&quot;;
+    public List&lt;PageContent&gt; Pages { get; set; } = new();
+    public int TotalPages { get; set; }
+}
+
+public class PageContent
+{
+    public int PageNumber { get; set; }
+    public List&lt;ParagraphContent&gt; Paragraphs { get; set; } = new();
+    public List&lt;TableContent&gt; Tables { get; set; } = new();
+}
+
+public class ParagraphContent
+{
+    public string Text { get; set; } = &quot;&quot;;
+    public string Role { get; set; } = &quot;body&quot;; // title, sectionHeading, body, footnote
+    public int PageNumber { get; set; }
+}
+
+public class TableContent
+{
+    public List&lt;List&lt;string&gt;&gt; Rows { get; set; } = new();
+    public string AsMarkdown { get; set; } = &quot;&quot;;
+}
+</code></pre>
+<h3 id="64-chunkingservice-smart-layout-aware-chunking">6.4 ChunkingService — Smart Layout-Aware Chunking</h3>
+<pre><code class="language-csharp">using Microsoft.Extensions.Options;
+using System.Text.RegularExpressions;
+
+public class ChunkingOptions
+{
+    public int MaxTokensPerChunk { get; set; } = 512;
+    public int OverlapTokens { get; set; } = 50;
+    public string[] ExcludeRoles { get; set; } = { &quot;pageHeader&quot;, &quot;pageFooter&quot;, &quot;pageNumber&quot; };
+}
+
+public class ChunkingService
+{
+    private readonly ChunkingOptions _options;
+
+    public ChunkingService(IConfiguration config)
+    {
+        _options = config.GetSection(&quot;ChunkingOptions&quot;).Get&lt;ChunkingOptions&gt;()
+                   ?? new ChunkingOptions();
+    }
+
+    public List&lt;ChunkResult&gt; ChunkDocument(ExtractionResult document)
+    {
+        var chunks = new List&lt;ChunkResult&gt;();
+        var currentContent = new System.Text.StringBuilder();
+        var currentTokens = 0;
+        var currentPage = 1;
+        var chunkIndex = 0;
+
+        foreach (var page in document.Pages)
+        {
+            // Add tables as standalone chunks (never split a table)
+            foreach (var table in page.Tables)
+            {
+                var tableTokens = EstimateTokens(table.AsMarkdown);
+                if (tableTokens &gt; 0)
+                {
+                    // If current chunk has content, flush it first
+                    if (currentContent.Length &gt; 0)
+                    {
+                        chunks.Add(CreateChunk(currentContent.ToString(), document.FileName,
+                            currentPage, chunkIndex++));
+                        currentContent.Clear();
+                        currentTokens = 0;
+                    }
+
+                    chunks.Add(CreateChunk(table.AsMarkdown, document.FileName,
+                        page.PageNumber, chunkIndex++));
+                }
+            }
+
+            // Process paragraphs
+            foreach (var para in page.Paragraphs)
+            {
+                // Skip noise
+                if (_options.ExcludeRoles.Contains(para.Role))
+                    continue;
+
+                var paraTokens = EstimateTokens(para.Text);
+
+                // Would this paragraph push us over the limit?
+                if (currentTokens + paraTokens &gt; _options.MaxTokensPerChunk &amp;&amp; currentContent.Length &gt; 0)
+                {
+                    // Save current chunk
+                    chunks.Add(CreateChunk(currentContent.ToString(), document.FileName,
+                        currentPage, chunkIndex++));
+
+                    // Start new chunk with overlap
+                    var overlap = GetOverlapText(currentContent.ToString());
+                    currentContent.Clear();
+                    currentContent.Append(overlap);
+                    currentTokens = EstimateTokens(overlap);
+                    currentPage = page.PageNumber;
+                }
+
+                // Add heading prefix for context
+                if (para.Role == &quot;title&quot; || para.Role == &quot;sectionHeading&quot;)
+                    currentContent.AppendLine($&quot;\n## {para.Text}&quot;);
+                else
+                    currentContent.AppendLine(para.Text);
+
+                currentTokens += paraTokens;
+                currentPage = page.PageNumber;
+            }
+        }
+
+        // Flush remaining
+        if (currentContent.Length &gt; 0)
+        {
+            chunks.Add(CreateChunk(currentContent.ToString(), document.FileName,
+                currentPage, chunkIndex));
+        }
+
+        return chunks;
+    }
+
+    private ChunkResult CreateChunk(string content, string fileName, int page, int index)
+    {
+        return new ChunkResult
+        {
+            Content = content.Trim(),
+            SourceDocument = fileName,
+            PageNumber = page,
+            ChunkIndex = index,
+            TokenCount = EstimateTokens(content)
+        };
+    }
+
+    private string GetOverlapText(string text)
+    {
+        var sentences = Regex.Split(text, @&quot;(?&lt;=[.!?])\s+&quot;);
+        var overlap = new System.Text.StringBuilder();
+        var tokens = 0;
+
+        for (int i = sentences.Length - 1; i &gt;= 0 &amp;&amp; tokens &lt; _options.OverlapTokens; i--)
+        {
+            overlap.Insert(0, sentences[i] + &quot; &quot;);
+            tokens += EstimateTokens(sentences[i]);
+        }
+
+        return overlap.ToString();
+    }
+
+    private int EstimateTokens(string text) =&gt; (int)(text.Length / 4.0);
+}
+
+public class ChunkResult
+{
+    public string Content { get; set; } = &quot;&quot;;
+    public string SourceDocument { get; set; } = &quot;&quot;;
+    public int PageNumber { get; set; }
+    public int ChunkIndex { get; set; }
+    public int TokenCount { get; set; }
+}
+</code></pre>
+<h3 id="65-embeddingservice-convert-text-to-vectors">6.5 EmbeddingService — Convert Text to Vectors</h3>
+<pre><code class="language-csharp">using Azure.AI.OpenAI;
+using OpenAI.Embeddings;
+
+public class EmbeddingService
+{
+    private readonly AzureOpenAIClient _client;
+    private readonly string _deploymentName;
+    private readonly int _dimensions;
+
+    public EmbeddingService(AzureOpenAIClient client, IConfiguration config)
+    {
+        _client = client;
+        _deploymentName = config[&quot;AzureOpenAI:EmbeddingDeployment&quot;]!;
+        _dimensions = int.Parse(config[&quot;AzureOpenAI:EmbeddingDimensions&quot;] ?? &quot;1536&quot;);
+    }
+
+    public async Task&lt;ReadOnlyMemory&lt;float&gt;&gt; GetEmbeddingAsync(string text)
+    {
+        var embeddingClient = _client.GetEmbeddingClient(_deploymentName);
+        var options = new EmbeddingGenerationOptions { Dimensions = _dimensions };
+        var result = await embeddingClient.GenerateEmbeddingAsync(text, options);
+        return result.Value.ToFloats();
+    }
+
+    public async Task&lt;List&lt;ReadOnlyMemory&lt;float&gt;&gt;&gt; GetEmbeddingsBatchAsync(List&lt;string&gt; texts)
+    {
+        // Process in batches of 16 (API limit)
+        var allEmbeddings = new List&lt;ReadOnlyMemory&lt;float&gt;&gt;();
+        var embeddingClient = _client.GetEmbeddingClient(_deploymentName);
+        var options = new EmbeddingGenerationOptions { Dimensions = _dimensions };
+
+        foreach (var batch in texts.Chunk(16))
+        {
+            var result = await embeddingClient.GenerateEmbeddingsAsync(batch, options);
+            allEmbeddings.AddRange(result.Value.Select(e =&gt; e.ToFloats()));
+        }
+
+        return allEmbeddings;
+    }
+}
+</code></pre>
+<h3 id="66-searchindexservice-create-the-index">6.6 SearchIndexService — Create the Index</h3>
+<pre><code class="language-csharp">using Azure.Search.Documents.Indexes;
+using Azure.Search.Documents.Indexes.Models;
+
+public class SearchIndexService
+{
+    private readonly SearchIndexClient _indexClient;
+    private readonly string _indexName;
+
+    public SearchIndexService(SearchIndexClient indexClient, IConfiguration config)
+    {
+        _indexClient = indexClient;
+        _indexName = config[&quot;AzureSearch:IndexName&quot;]!;
+    }
+
+    public async Task CreateOrUpdateIndexAsync()
+    {
+        var index = new SearchIndex(_indexName)
+        {
+            Fields = new FieldBuilder().Build(typeof(DocumentChunk)),
+            VectorSearch = new VectorSearch
+            {
+                Algorithms = { new HnswAlgorithmConfiguration(&quot;hnsw-config&quot;)
+                {
+                    Parameters = new HnswParameters
+                    {
+                        Metric = VectorSearchAlgorithmMetric.Cosine,
+                        M = 4,
+                        EfConstruction = 400,
+                        EfSearch = 500
+                    }
+                }},
+                Profiles = { new VectorSearchProfile(&quot;vector-profile&quot;, &quot;hnsw-config&quot;) }
+            },
+            SemanticSearch = new SemanticSearch
+            {
+                Configurations =
+                {
+                    new SemanticConfiguration(&quot;rag-semantic-config&quot;,
+                        new SemanticPrioritizedFields
+                        {
+                            ContentFields = { new SemanticField(&quot;Content&quot;) },
+                            TitleField = new SemanticField(&quot;Title&quot;),
+                            KeywordsFields = { new SemanticField(&quot;Category&quot;) }
+                        })
+                }
+            }
+        };
+
+        await _indexClient.CreateOrUpdateIndexAsync(index);
+    }
+
+    public async Task IndexChunksAsync(SearchClient searchClient, List&lt;DocumentChunk&gt; chunks)
+    {
+        // Upload in batches of 100
+        foreach (var batch in chunks.Chunk(100))
+        {
+            var actions = batch.Select(c =&gt;
+                Azure.Search.Documents.Models.IndexDocumentsAction.Upload(c));
+
+            await searchClient.IndexDocumentsAsync(
+                Azure.Search.Documents.Models.IndexDocumentsBatch.Create(actions.ToArray()));
+        }
+    }
+}
+</code></pre>
+<h3 id="67-documentscontroller-full-ingestion-endpoint">6.7 DocumentsController — Full Ingestion Endpoint</h3>
+<p>This ties all services together into a single upload-and-index endpoint:</p>
+<pre><code class="language-csharp">using Microsoft.AspNetCore.Mvc;
+
+[ApiController]
+[Route(&quot;api/[controller]&quot;)]
+public class DocumentsController : ControllerBase
+{
+    private readonly BlobStorageService _blobService;
+    private readonly ExtractionService _extractionService;
+    private readonly ChunkingService _chunkingService;
+    private readonly EmbeddingService _embeddingService;
+    private readonly SearchIndexService _indexService;
+    private readonly SearchClient _searchClient;
+    private readonly ILogger&lt;DocumentsController&gt; _logger;
+
+    public DocumentsController(
+        BlobStorageService blobService,
+        ExtractionService extractionService,
+        ChunkingService chunkingService,
+        EmbeddingService embeddingService,
+        SearchIndexService indexService,
+        SearchClient searchClient,
+        ILogger&lt;DocumentsController&gt; logger)
+    {
+        _blobService = blobService;
+        _extractionService = extractionService;
+        _chunkingService = chunkingService;
+        _embeddingService = embeddingService;
+        _indexService = indexService;
+        _searchClient = searchClient;
+        _logger = logger;
+    }
+
+    [HttpPost(&quot;upload&quot;)]
+    public async Task&lt;IActionResult&gt; Upload(IFormFile file, [FromQuery] string? category)
+    {
+        if (file.Length == 0)
+            return BadRequest(&quot;File is empty&quot;);
+
+        var allowedTypes = new[] { &quot;application/pdf&quot;, &quot;image/jpeg&quot;, &quot;image/png&quot;,
+                                    &quot;application/vnd.openxmlformats-officedocument.wordprocessingml.document&quot; };
+        if (!allowedTypes.Contains(file.ContentType))
+            return BadRequest(&quot;Unsupported file type. Use PDF, JPEG, PNG, or DOCX.&quot;);
+
+        _logger.LogInformation(&quot;Processing {FileName} ({Size} bytes)&quot;, file.FileName, file.Length);
+
+        // Step 1: Upload to Blob Storage
+        using var stream = file.OpenReadStream();
+        var blobUri = await _blobService.UploadAsync(stream, file.FileName, file.ContentType);
+
+        // Step 2: Extract text and structure
+        stream.Position = 0;
+        var extraction = await _extractionService.ExtractAsync(stream, file.FileName);
+        _logger.LogInformation(&quot;Extracted {Pages} pages&quot;, extraction.TotalPages);
+
+        // Step 3: Chunk the document
+        var chunkResults = _chunkingService.ChunkDocument(extraction);
+        _logger.LogInformation(&quot;Created {Chunks} chunks&quot;, chunkResults.Count);
+
+        // Step 4: Generate embeddings
+        var texts = chunkResults.Select(c =&gt; c.Content).ToList();
+        var embeddings = await _embeddingService.GetEmbeddingsBatchAsync(texts);
+
+        // Step 5: Create index (idempotent) and upload
+        await _indexService.CreateOrUpdateIndexAsync();
+
+        var chunks = chunkResults.Select((c, i) =&gt; new DocumentChunk
+        {
+            ChunkId = $&quot;{Path.GetFileNameWithoutExtension(file.FileName)}-{c.ChunkIndex}&quot;,
+            Content = c.Content,
+            Title = Path.GetFileNameWithoutExtension(file.FileName),
+            ContentVector = embeddings[i],
+            Category = category ?? &quot;General&quot;,
+            SourceDocument = file.FileName,
+            PageNumber = c.PageNumber,
+            ChunkIndex = c.ChunkIndex,
+            UploadedAt = DateTimeOffset.UtcNow,
+            DocumentType = Path.GetExtension(file.FileName).TrimStart('.')
+        }).ToList();
+
+        await _indexService.IndexChunksAsync(_searchClient, chunks);
+
+        return Ok(new
+        {
+            fileName = file.FileName,
+            totalPages = extraction.TotalPages,
+            totalChunks = chunks.Count,
+            blobUri
+        });
+    }
+}
+</code></pre>
+<h3 id="68-test-the-ingestion-pipeline">6.8 Test the Ingestion Pipeline</h3>
+<pre><code class="language-bash"># Run the API
+dotnet run
+
+# In another terminal, upload a document
+curl -X POST &quot;https://localhost:5001/api/documents/upload?category=Legal&quot; \
+  -F &quot;file=@contract.pdf&quot;
+
+# Expected response:
+# { &quot;fileName&quot;: &quot;contract.pdf&quot;, &quot;totalPages&quot;: 30, &quot;totalChunks&quot;: 42, &quot;blobUri&quot;: &quot;...&quot; }
+</code></pre>
+<blockquote>
+<p><strong>What just happened</strong>: Your PDF was uploaded to Blob Storage → Document Intelligence extracted all text, tables, and structure → Chunking split it into ~42 pieces → Each piece got a 1536-dimension embedding → All pieces were indexed in Azure AI Search.</p>
+</blockquote>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="7-build-the-query-pipeline">7. Build the Query Pipeline</h2>
+<h3 id="71-flow-overview">7.1 Flow Overview</h3>
+<pre><code>User Question → Embed → Hybrid Search → Semantic Rank → Top 5 Chunks → GPT-4o → Answer with Citations
+</code></pre>
+<h3 id="72-searchservice-hybrid-search-with-semantic-ranking">7.2 SearchService — Hybrid Search with Semantic Ranking</h3>
+<pre><code class="language-csharp">using Azure.Search.Documents;
+using Azure.Search.Documents.Models;
+
+public class SearchService
+{
+    private readonly SearchClient _searchClient;
+    private readonly EmbeddingService _embeddingService;
+    private readonly string _semanticConfig;
+
+    public SearchService(SearchClient searchClient, EmbeddingService embeddingService, IConfiguration config)
+    {
+        _searchClient = searchClient;
+        _embeddingService = embeddingService;
+        _semanticConfig = config[&quot;AzureSearch:SemanticConfigName&quot;]!;
+    }
+
+    public async Task&lt;List&lt;SearchResult&gt;&gt; HybridSearchAsync(SearchRequest request)
+    {
+        // Step 1: Embed the question
+        var queryVector = await _embeddingService.GetEmbeddingAsync(request.Query);
+
+        // Step 2: Build hybrid search options
+        var options = new SearchOptions
+        {
+            Size = request.TopResults,
+            Select = { &quot;ChunkId&quot;, &quot;Content&quot;, &quot;Title&quot;, &quot;SourceDocument&quot;,
+                       &quot;PageNumber&quot;, &quot;Category&quot;, &quot;ChunkIndex&quot; },
+            QueryType = request.UseSemanticRanking ? SearchQueryType.Semantic : SearchQueryType.Simple,
+            VectorSearch = new VectorSearchOptions
+            {
+                Queries =
+                {
+                    new VectorizedQuery(queryVector)
+                    {
+                        KNearestNeighborsCount = request.TopResults * 2,
+                        Fields = { &quot;ContentVector&quot; }
+                    }
+                }
+            }
+        };
+
+        if (request.UseSemanticRanking)
+        {
+            options.SemanticSearch = new SemanticSearchOptions
+            {
+                SemanticConfigurationName = _semanticConfig,
+                QueryCaption = QueryCaptionType.Extractive,
+                QueryAnswer = QueryAnswerType.Extractive
+            };
+        }
+
+        // Filter by category if provided
+        if (!string.IsNullOrEmpty(request.Category))
+        {
+            options.Filter = $&quot;Category eq '{request.Category}'&quot;;
+        }
+
+        // Step 3: Execute search
+        var response = await _searchClient.SearchAsync&lt;DocumentChunk&gt;(request.Query, options);
+
+        var results = new List&lt;SearchResult&gt;();
+        await foreach (var result in response.Value.GetResultsAsync())
+        {
+            results.Add(new SearchResult
+            {
+                Content = result.Document.Content,
+                SourceDocument = result.Document.SourceDocument,
+                PageNumber = result.Document.PageNumber,
+                Score = result.Score ?? 0,
+                SemanticScore = result.SemanticSearch?.RerankerScore ?? 0
+            });
+        }
+
+        return results;
+    }
+}
+
+public class SearchResult
+{
+    public string Content { get; set; } = &quot;&quot;;
+    public string SourceDocument { get; set; } = &quot;&quot;;
+    public int PageNumber { get; set; }
+    public double Score { get; set; }
+    public double SemanticScore { get; set; }
+}
+</code></pre>
+<h3 id="73-ragservice-orchestrate-search-to-answer">7.3 RagService — Orchestrate Search to Answer</h3>
+<pre><code class="language-csharp">using Azure.AI.OpenAI;
+using OpenAI.Chat;
+
+public class RagService
+{
+    private readonly SearchService _searchService;
+    private readonly AzureOpenAIClient _openAIClient;
+    private readonly string _chatDeployment;
+
+    public RagService(SearchService searchService, AzureOpenAIClient openAIClient, IConfiguration config)
+    {
+        _searchService = searchService;
+        _openAIClient = openAIClient;
+        _chatDeployment = config[&quot;AzureOpenAI:ChatDeployment&quot;]!;
+    }
+
+    public async Task&lt;SearchResponse&gt; AskAsync(SearchRequest request)
+    {
+        // Step 1: Search for relevant chunks
+        var searchResults = await _searchService.HybridSearchAsync(request);
+
+        if (searchResults.Count == 0)
+        {
+            return new SearchResponse
+            {
+                Answer = &quot;I couldn't find relevant information in the documents to answer your question.&quot;,
+                Citations = new List&lt;Citation&gt;(),
+                ConfidenceScore = 0
+            };
+        }
+
+        // Step 2: Build prompt with context
+        var context = string.Join(&quot;\n\n---\n\n&quot;,
+            searchResults.Select((r, i) =&gt;
+                $&quot;[Source {i + 1}: {r.SourceDocument}, Page {r.PageNumber}]\n{r.Content}&quot;));
+
+        var systemPrompt = @&quot;You are a precise document assistant. Answer ONLY from the provided context.
+
+RULES:
+1. If the context doesn't contain the answer, say 'The provided documents don't contain this information.'
+2. Always cite sources as [Source N] at the end of relevant sentences.
+3. Preserve exact numbers, dates, and legal terms from the source — never paraphrase these.
+4. Use bullet points for lists of 3+ items.
+5. Keep answers focused and under 300 words unless the question requires detail.&quot;;
+
+        var userPrompt = $@&quot;CONTEXT:
+{context}
+
+QUESTION: {request.Query}
+
+Answer using only the context above. Cite every fact with [Source N].&quot;;
+
+        // Step 3: Call GPT-4o
+        var chatClient = _openAIClient.GetChatClient(_chatDeployment);
+        var completion = await chatClient.CompleteChatAsync(new[]
+        {
+            new SystemChatMessage(systemPrompt),
+            new UserChatMessage(userPrompt)
+        });
+
+        var usage = completion.Value.Usage;
+
+        return new SearchResponse
+        {
+            Answer = completion.Value.Content[0].Text,
+            Citations = searchResults.Select(r =&gt; new Citation
+            {
+                Content = r.Content.Length &gt; 200 ? r.Content[..200] + &quot;...&quot; : r.Content,
+                SourceDocument = r.SourceDocument,
+                PageNumber = r.PageNumber,
+                RelevanceScore = r.SemanticScore &gt; 0 ? r.SemanticScore : r.Score
+            }).ToList(),
+            ConfidenceScore = searchResults.Average(r =&gt;
+                r.SemanticScore &gt; 0 ? r.SemanticScore : r.Score),
+            Tokens = new TokenUsage
+            {
+                PromptTokens = usage.InputTokenCount,
+                CompletionTokens = usage.OutputTokenCount,
+                TotalTokens = usage.TotalTokenCount,
+                EstimatedCost = (usage.InputTokenCount * 2.50m / 1_000_000)
+                              + (usage.OutputTokenCount * 10.00m / 1_000_000)
+            }
+        };
+    }
+}
+</code></pre>
+<h3 id="74-querycontroller-api-endpoint">7.4 QueryController — API Endpoint</h3>
+<pre><code class="language-csharp">[ApiController]
+[Route(&quot;api/[controller]&quot;)]
+public class QueryController : ControllerBase
+{
+    private readonly RagService _ragService;
+
+    public QueryController(RagService ragService)
+    {
+        _ragService = ragService;
+    }
+
+    [HttpPost]
+    public async Task&lt;IActionResult&gt; Ask([FromBody] SearchRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Query))
+            return BadRequest(&quot;Query cannot be empty&quot;);
+
+        var response = await _ragService.AskAsync(request);
+        return Ok(response);
+    }
+}
+</code></pre>
+<h3 id="75-healthcontroller-health-check">7.5 HealthController — Health Check</h3>
+<pre><code class="language-csharp">[ApiController]
+[Route(&quot;api/[controller]&quot;)]
+public class HealthController : ControllerBase
+{
+    [HttpGet]
+    public IActionResult Get() =&gt; Ok(new
+    {
+        status = &quot;healthy&quot;,
+        timestamp = DateTime.UtcNow,
+        version = &quot;1.0.0&quot;
+    });
+}
+</code></pre>
+<h3 id="76-test-the-query-pipeline">7.6 Test the Query Pipeline</h3>
+<pre><code class="language-bash">curl -X POST &quot;https://localhost:5001/api/query&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;query&quot;: &quot;What are the termination penalties?&quot;, &quot;topResults&quot;: 5}'
+
+# Response with citations:
+# {
+#   &quot;answer&quot;: &quot;According to the vendor contract, termination penalties include:
+#              - Early termination fee of 25% of remaining contract value [Source 1]
+#              - 90-day notice period required [Source 2]...&quot;,
+#   &quot;citations&quot;: [...],
+#   &quot;tokens&quot;: { &quot;totalTokens&quot;: 2341, &quot;estimatedCost&quot;: 0.013 }
+# }
+</code></pre>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="8-legal-document-support">8. Legal Document Support</h2>
+<h3 id="81-what-makes-legal-documents-special">8.1 What Makes Legal Documents Special</h3>
+<p>Legal documents use multi-level numbering (Section 1.2.3(a)(i)) and precise terminology. Standard chunking would lose this structure.</p>
+<h3 id="82-enhanced-legal-chunking">8.2 Enhanced Legal Chunking</h3>
+<p>Add this to <code>ChunkingService</code>:</p>
+<pre><code class="language-csharp">public List&lt;ChunkResult&gt; ChunkLegalDocument(ExtractionResult document)
+{
+    var chunks = new List&lt;ChunkResult&gt;();
+    var currentSection = new System.Text.StringBuilder();
+    var currentHeading = &quot;&quot;;
+    var currentPage = 1;
+    var chunkIndex = 0;
+
+    foreach (var page in document.Pages)
+    {
+        foreach (var para in page.Paragraphs)
+        {
+            if (_options.ExcludeRoles.Contains(para.Role))
+                continue;
+
+            // Detect legal section headings
+            bool isHeading = para.Role == &quot;sectionHeading&quot; || para.Role == &quot;title&quot;
+                || System.Text.RegularExpressions.Regex.IsMatch(
+                    para.Text, @&quot;^\d+(\.\d+)*\s+[A-Z]&quot;);
+
+            if (isHeading &amp;&amp; currentSection.Length &gt; 0)
+            {
+                // Flush current section
+                chunks.Add(new ChunkResult
+                {
+                    Content = $&quot;## {currentHeading}\n\n{currentSection.ToString().Trim()}&quot;,
+                    SourceDocument = document.FileName,
+                    PageNumber = currentPage,
+                    ChunkIndex = chunkIndex++,
+                    TokenCount = EstimateTokens(currentSection.ToString())
+                });
+                currentSection.Clear();
+            }
+
+            if (isHeading)
+                currentHeading = para.Text;
+            else
+                currentSection.AppendLine(para.Text);
+
+            currentPage = page.PageNumber;
+        }
+    }
+
+    // Flush last section
+    if (currentSection.Length &gt; 0)
+    {
+        chunks.Add(new ChunkResult
+        {
+            Content = $&quot;## {currentHeading}\n\n{currentSection.ToString().Trim()}&quot;,
+            SourceDocument = document.FileName,
+            PageNumber = currentPage,
+            ChunkIndex = chunkIndex,
+            TokenCount = EstimateTokens(currentSection.ToString())
+        });
+    }
+
+    // Handle over-sized chunks: split any chunk &gt; MaxTokensPerChunk
+    return chunks.SelectMany(SplitIfTooLarge).ToList();
+}
+
+private IEnumerable&lt;ChunkResult&gt; SplitIfTooLarge(ChunkResult chunk)
+{
+    if (chunk.TokenCount &lt;= _options.MaxTokensPerChunk)
+    {
+        yield return chunk;
+        yield break;
+    }
+
+    var subChunks = ChunkByTokenLimit(chunk.Content, _options.MaxTokensPerChunk);
+    int subIndex = 0;
+    foreach (var sub in subChunks)
+    {
+        yield return new ChunkResult
+        {
+            Content = sub,
+            SourceDocument = chunk.SourceDocument,
+            PageNumber = chunk.PageNumber,
+            ChunkIndex = chunk.ChunkIndex * 100 + subIndex++,
+            TokenCount = EstimateTokens(sub)
+        };
+    }
+}
+
+private List&lt;string&gt; ChunkByTokenLimit(string text, int maxTokens)
+{
+    var result = new List&lt;string&gt;();
+    var sentences = System.Text.RegularExpressions.Regex.Split(text, @&quot;(?&lt;=[.!?;])\s+&quot;);
+    var current = new System.Text.StringBuilder();
+    int tokens = 0;
+
+    foreach (var sentence in sentences)
+    {
+        int sentenceTokens = EstimateTokens(sentence);
+        if (tokens + sentenceTokens &gt; maxTokens &amp;&amp; current.Length &gt; 0)
+        {
+            result.Add(current.ToString().Trim());
+            current.Clear();
+            tokens = 0;
+        }
+        current.AppendLine(sentence);
+        tokens += sentenceTokens;
+    }
+    if (current.Length &gt; 0)
+        result.Add(current.ToString().Trim());
+
+    return result;
+}
+</code></pre>
+<h3 id="83-legal-specific-prompt">8.3 Legal-Specific Prompt</h3>
+<p>Update <code>RagService</code> for legal queries:</p>
+<pre><code class="language-csharp">private string GetLegalSystemPrompt()
+{
+    return @&quot;You are a legal document analyst. Answer ONLY from the provided context.
+
+RULES:
+1. Preserve exact clause numbers (e.g., Section 14.2(a)) — NEVER renumber.
+2. Quote critical legal language verbatim using quotation marks.
+3. Distinguish between defined terms (capitalized) and general language.
+4. When multiple clauses are relevant, list them in document order.
+5. Always include the source reference [Source N] for each cited clause.
+6. Flag any contradictions between clauses if detected.
+7. If the answer requires legal interpretation beyond the text, state that clearly.&quot;;
+}
+</code></pre>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="9-deploy-and-cicd-custom-path">9. Deploy and CI/CD — Custom Path</h2>
+<h3 id="91-prepare-for-azure-app-service">9.1 Prepare for Azure App Service</h3>
+<p><strong>Add Dockerfile</strong>:</p>
+<pre><code class="language-dockerfile">FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
+WORKDIR /app
+EXPOSE 8080
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY [&quot;AzureRAG.Custom.csproj&quot;, &quot;.&quot;]
+RUN dotnet restore
+COPY . .
+RUN dotnet publish -c Release -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+ENTRYPOINT [&quot;dotnet&quot;, &quot;AzureRAG.Custom.dll&quot;]
+</code></pre>
+<h3 id="92-deploy-to-azure-app-service">9.2 Deploy to Azure App Service</h3>
+<pre><code class="language-bash"># Login
+az login
+
+# Create App Service Plan
+az appservice plan create \
+  --name plan-rag-custom \
+  --resource-group rg-rag-custom-dev \
+  --sku B1 \
+  --is-linux
+
+# Create Web App
+az webapp create \
+  --name webapp-rag-custom-[unique] \
+  --resource-group rg-rag-custom-dev \
+  --plan plan-rag-custom \
+  --runtime &quot;DOTNETCORE:8.0&quot;
+
+# Configure app settings (from Key Vault in production — see Ch 10)
+az webapp config appsettings set \
+  --name webapp-rag-custom-[unique] \
+  --resource-group rg-rag-custom-dev \
+  --settings \
+    AzureSearch__Endpoint=&quot;https://search-rag-custom-xxx.search.windows.net&quot; \
+    AzureSearch__IndexName=&quot;rag-index&quot; \
+    AzureOpenAI__Endpoint=&quot;https://openai-rag-custom-xxx.openai.azure.com/&quot; \
+    AzureOpenAI__ChatDeployment=&quot;gpt-4o&quot; \
+    AzureOpenAI__EmbeddingDeployment=&quot;text-embedding-3-small&quot;
+
+# Deploy
+az webapp deploy \
+  --name webapp-rag-custom-[unique] \
+  --resource-group rg-rag-custom-dev \
+  --src-path ./publish.zip \
+  --type zip
+</code></pre>
+<h3 id="93-infrastructure-setup-azure-cli">9.3 Infrastructure Setup (Azure CLI)</h3>
+<p>Create all Azure resources with Azure CLI commands. Run these once to set up the environment:</p>
+<pre><code class="language-bash"># Variables — change these for your environment
+RG=&quot;rg-rag-custom-dev&quot;
+LOCATION=&quot;centralindia&quot;
+SUFFIX=&quot;dev01&quot;   # Unique suffix for resource names
+
+# 1. Create Resource Group
+az group create --name $RG --location $LOCATION
+
+# 2. Azure AI Search (Basic SKU for development)
+az search service create \
+  --name &quot;search-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --location $LOCATION \
+  --sku basic \
+  --replica-count 1 \
+  --partition-count 1
+
+# 3. Azure OpenAI
+az cognitiveservices account create \
+  --name &quot;openai-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --location $LOCATION \
+  --kind OpenAI \
+  --sku S0
+
+# 4. Deploy GPT-4o model
+az cognitiveservices account deployment create \
+  --name &quot;openai-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --deployment-name gpt-4o \
+  --model-name gpt-4o \
+  --model-version &quot;2024-08-06&quot; \
+  --model-format OpenAI \
+  --sku-name Standard \
+  --sku-capacity 30
+
+# 5. Deploy Embedding model
+az cognitiveservices account deployment create \
+  --name &quot;openai-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --deployment-name text-embedding-3-small \
+  --model-name text-embedding-3-small \
+  --model-version &quot;1&quot; \
+  --model-format OpenAI \
+  --sku-name Standard \
+  --sku-capacity 120
+
+# 6. Storage Account (no public blob access, TLS 1.2)
+az storage account create \
+  --name &quot;strag$SUFFIX&quot; \
+  --resource-group $RG \
+  --location $LOCATION \
+  --sku Standard_LRS \
+  --kind StorageV2 \
+  --allow-blob-public-access false \
+  --min-tls-version TLS1_2
+
+# 7. Document Intelligence (Form Recognizer)
+az cognitiveservices account create \
+  --name &quot;docint-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --location $LOCATION \
+  --kind FormRecognizer \
+  --sku S0
+
+# 8. Key Vault (RBAC authorization, soft-delete enabled)
+az keyvault create \
+  --name &quot;kv-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --location $LOCATION \
+  --enable-rbac-authorization true \
+  --enable-soft-delete true
+
+# 9. App Service Plan (Linux, B1 for dev)
+az appservice plan create \
+  --name &quot;plan-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --location $LOCATION \
+  --sku B1 \
+  --is-linux
+
+# 10. Web App (.NET 8, System-Assigned Managed Identity)
+az webapp create \
+  --name &quot;webapp-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --plan &quot;plan-rag-$SUFFIX&quot; \
+  --runtime &quot;DOTNETCORE:8.0&quot;
+
+az webapp identity assign \
+  --name &quot;webapp-rag-$SUFFIX&quot; \
+  --resource-group $RG
+
+# 11. Configure App Settings (endpoints only — no secrets)
+az webapp config appsettings set \
+  --name &quot;webapp-rag-$SUFFIX&quot; \
+  --resource-group $RG \
+  --settings \
+    AzureSearch__Endpoint=&quot;https://search-rag-$SUFFIX.search.windows.net&quot; \
+    AzureSearch__IndexName=&quot;rag-index&quot; \
+    AzureOpenAI__Endpoint=&quot;https://openai-rag-$SUFFIX.openai.azure.com&quot; \
+    AzureOpenAI__ChatDeployment=&quot;gpt-4o&quot; \
+    AzureOpenAI__EmbeddingDeployment=&quot;text-embedding-3-small&quot;
+</code></pre>
+<p><strong>What this creates:</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Resource</th>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Resource Group</td>
+<td>rg-rag-custom-dev</td>
+<td>Container for all resources</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Azure AI Search</td>
+<td>search-rag-dev01</td>
+<td>Full-text + vector search</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Azure OpenAI</td>
+<td>openai-rag-dev01</td>
+<td>LLM (Large Language Model) host</td>
+</tr>
+<tr>
+<td>4</td>
+<td>GPT-4o deployment</td>
+<td>gpt-4o</td>
+<td>Chat completion model</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Embedding deployment</td>
+<td>text-embedding-3-small</td>
+<td>Vector embedding model</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Storage Account</td>
+<td>stragdev01</td>
+<td>Document storage (Blob)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Document Intelligence</td>
+<td>docint-rag-dev01</td>
+<td>PDF/image text extraction (OCR)</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Key Vault</td>
+<td>kv-rag-dev01</td>
+<td>Secret management (RBAC-based)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>App Service Plan</td>
+<td>plan-rag-dev01</td>
+<td>Compute plan (Linux)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Web App</td>
+<td>webapp-rag-dev01</td>
+<td>Hosts the .NET query API</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "We create all Azure resources using Azure CLI scripts checked into Git. App Settings contain only endpoints — no API keys or connection strings. Authentication uses Managed Identity with RBAC roles, which is the zero-trust approach."</p>
+</blockquote>
+<h3 id="94-cicd-with-github-actions">9.4 CI/CD with GitHub Actions</h3>
+<p><strong>.github/workflows/deploy-custom.yml</strong>:</p>
+<pre><code class="language-yaml">name: Deploy Custom RAG App
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AZURE_WEBAPP_NAME: webapp-rag-custom-dev01
+  RESOURCE_GROUP: rg-rag-custom-dev
+  DOTNET_VERSION: '8.0.x'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build
+      run: dotnet build --configuration Release --no-restore
+
+    - name: Test
+      run: dotnet test --no-build --configuration Release
+
+    - name: Publish
+      run: dotnet publish -c Release -o ./publish
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: custom-rag-app
+        path: ./publish
+
+  deploy-app:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+
+    steps:
+    - name: Download artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: custom-rag-app
+        path: ./publish
+
+    - name: Login to Azure
+      uses: azure/login@v2
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    - name: Deploy to Azure Web App
+      uses: azure/webapps-deploy@v3
+      with:
+        app-name: ${{ env.AZURE_WEBAPP_NAME }}
+        package: ./publish
+
+    - name: Health check
+      run: |
+        sleep 30
+        STATUS=$(curl -s -o /dev/null -w &quot;%{http_code}&quot; \
+          https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/api/health)
+        if [ &quot;$STATUS&quot; != &quot;200&quot; ]; then
+          echo &quot;Health check failed with status $STATUS&quot;
+          exit 1
+        fi
+</code></pre>
+<h3 id="95-deploy-checklist">9.5 Deploy Checklist</h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Command / Action</th>
+<th>Verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Create resources</td>
+<td>Run Azure CLI script from section 9.3</td>
+<td>Resources visible in Azure Portal</td>
+</tr>
+<tr>
+<td>2. Assign RBAC roles</td>
+<td><code>az role assignment create</code> (see Chapter 10)</td>
+<td>Managed Identity has access</td>
+</tr>
+<tr>
+<td>3. Deploy app</td>
+<td>Push to <code>main</code> branch → GitHub Action triggers</td>
+<td>Action completes green</td>
+</tr>
+<tr>
+<td>4. Verify health</td>
+<td><code>curl https://webapp-rag-dev01.azurewebsites.net/api/health</code></td>
+<td>Returns <code>healthy</code></td>
+</tr>
+<tr>
+<td>5. Upload test doc</td>
+<td>POST to <code>/api/documents/upload</code></td>
+<td>Returns chunk count</td>
+</tr>
+<tr>
+<td>6. Test query</td>
+<td>POST to <code>/api/query</code></td>
+<td>Returns answer with citations</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="10-security-and-monitoring-custom-path">10. Security and Monitoring — Custom Path</h2>
+<h3 id="101-managed-identity-eliminate-api-keys">10.1 Managed Identity (Eliminate API Keys)</h3>
+<p><strong>Step 1</strong>: Enable System-Assigned Managed Identity on the Web App:</p>
+<pre><code class="language-bash">az webapp identity assign \
+  --name webapp-rag-custom-xxx \
+  --resource-group rg-rag-custom-dev
+</code></pre>
+<p><strong>Step 2</strong>: Grant the Web App access to each service:</p>
+<pre><code class="language-bash"># Get the Web App's identity
+PRINCIPAL_ID=$(az webapp identity show --name webapp-rag-custom-xxx \
+  --resource-group rg-rag-custom-dev --query principalId -o tsv)
+
+# Azure AI Search — Search Index Data Contributor
+az role assignment create \
+  --assignee $PRINCIPAL_ID \
+  --role &quot;Search Index Data Contributor&quot; \
+  --scope /subscriptions/{sub-id}/resourceGroups/rg-rag-custom-dev/providers/Microsoft.Search/searchServices/search-rag-custom-xxx
+
+# Azure OpenAI — Cognitive Services OpenAI User
+az role assignment create \
+  --assignee $PRINCIPAL_ID \
+  --role &quot;Cognitive Services OpenAI User&quot; \
+  --scope /subscriptions/{sub-id}/resourceGroups/rg-rag-custom-dev/providers/Microsoft.CognitiveServices/accounts/openai-rag-custom-xxx
+
+# Blob Storage — Storage Blob Data Contributor
+az role assignment create \
+  --assignee $PRINCIPAL_ID \
+  --role &quot;Storage Blob Data Contributor&quot; \
+  --scope /subscriptions/{sub-id}/resourceGroups/rg-rag-custom-dev/providers/Microsoft.Storage/storageAccounts/stragcustomxxx
+
+# Key Vault — Key Vault Secrets User
+az role assignment create \
+  --assignee $PRINCIPAL_ID \
+  --role &quot;Key Vault Secrets User&quot; \
+  --scope /subscriptions/{sub-id}/resourceGroups/rg-rag-custom-dev/providers/Microsoft.KeyVault/vaults/kv-rag-custom-xxx
+</code></pre>
+<p><strong>Step 3</strong>: Remove API keys from app settings. The code already uses <code>DefaultAzureCredential</code> as fallback (see Chapter 5 Program.cs).</p>
+<blockquote>
+<p><strong>Interview tip</strong>: "Managed Identity means no credentials stored anywhere — not in code, not in config, not in Key Vault. Azure handles authentication via tokens automatically."</p>
+</blockquote>
+<h3 id="102-key-vault-integration">10.2 Key Vault Integration</h3>
+<p>For scenarios where you still need to store secrets (3rd-party API keys, connection strings):</p>
+<pre><code class="language-csharp">// In Program.cs, add Key Vault as a configuration source
+var keyVaultUri = builder.Configuration[&quot;KeyVault:Uri&quot;];
+if (!string.IsNullOrEmpty(keyVaultUri))
+{
+    builder.Configuration.AddAzureKeyVault(
+        new Uri(keyVaultUri),
+        new DefaultAzureCredential());
+}
+</code></pre>
+<p>Secrets stored in Key Vault automatically map to configuration keys:
+- <code>SearchApiKey</code> in Key Vault → <code>builder.Configuration["SearchApiKey"]</code></p>
+<h3 id="103-private-endpoints">10.3 Private Endpoints</h3>
+<p>For production environments where services must not be accessible from the public internet:</p>
+<pre><code class="language-bash"># Make AI Search private
+az network private-endpoint create \
+  --name pe-search \
+  --resource-group rg-rag-custom-dev \
+  --vnet-name vnet-rag \
+  --subnet subnet-private-endpoints \
+  --private-connection-resource-id /subscriptions/{sub}/resourceGroups/rg-rag-custom-dev/providers/Microsoft.Search/searchServices/search-rag-custom-xxx \
+  --group-ids searchService \
+  --connection-name plsc-search
+
+# Make OpenAI private
+az network private-endpoint create \
+  --name pe-openai \
+  --resource-group rg-rag-custom-dev \
+  --vnet-name vnet-rag \
+  --subnet subnet-private-endpoints \
+  --private-connection-resource-id /subscriptions/{sub}/resourceGroups/rg-rag-custom-dev/providers/Microsoft.CognitiveServices/accounts/openai-rag-custom-xxx \
+  --group-ids account \
+  --connection-name plsc-openai
+</code></pre>
+<h3 id="104-application-insights-monitoring">10.4 Application Insights Monitoring</h3>
+<pre><code class="language-bash"># Create Application Insights
+az monitor app-insights component create \
+  --app appinsights-rag-custom \
+  --location centralindia \
+  --resource-group rg-rag-custom-dev
+
+# Link to web app
+az webapp config appsettings set \
+  --name webapp-rag-custom-xxx \
+  --resource-group rg-rag-custom-dev \
+  --settings APPLICATIONINSIGHTS_CONNECTION_STRING=&quot;InstrumentationKey=xxx...&quot;
+</code></pre>
+<p><strong>Add to Program.cs</strong>:</p>
+<pre><code class="language-csharp">builder.Services.AddApplicationInsightsTelemetry();
+</code></pre>
+<p><strong>Custom telemetry for RAG operations</strong>:</p>
+<pre><code class="language-csharp">using Microsoft.ApplicationInsights;
+
+public class RagService
+{
+    private readonly TelemetryClient _telemetry;
+
+    // In AskAsync method, add:
+    private async Task&lt;SearchResponse&gt; AskAsyncWithTelemetry(SearchRequest request)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        var response = await AskAsync(request);
+
+        _telemetry.TrackEvent(&quot;RAGQuery&quot;, new Dictionary&lt;string, string&gt;
+        {
+            [&quot;Query&quot;] = request.Query,
+            [&quot;CitationCount&quot;] = response.Citations.Count.ToString(),
+            [&quot;Category&quot;] = request.Category ?? &quot;All&quot;
+        }, new Dictionary&lt;string, double&gt;
+        {
+            [&quot;DurationMs&quot;] = stopwatch.ElapsedMilliseconds,
+            [&quot;TokenCount&quot;] = response.Tokens.TotalTokens,
+            [&quot;EstimatedCost&quot;] = (double)response.Tokens.EstimatedCost,
+            [&quot;ConfidenceScore&quot;] = response.ConfidenceScore
+        });
+
+        return response;
+    }
+}
+</code></pre>
+<h3 id="105-security-checklist-custom-path">10.5 Security Checklist — Custom Path</h3>
+<table>
+<thead>
+<tr>
+<th>Security Layer</th>
+<th>Implementation</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Authentication</td>
+<td>Managed Identity (no API keys in prod)</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>Key Vault with RBAC</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Private Endpoints + VNet</td>
+<td>Recommended</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>HTTPS only (TLS 1.2+)</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Monitoring</td>
+<td>Application Insights</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Access</td>
+<td>RBAC least-privilege roles</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Encryption at rest (service-managed)</td>
+<td>Automatic</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h1 id="part-3-complete-managed-path-standalone-production-ready">Part 3: Complete Managed Path (Standalone, Production-Ready)</h1>
+<blockquote>
+<p><strong>Start here if you want Azure to handle document cracking, chunking, embedding, and indexing automatically.</strong> You write zero ingestion code — Azure AI Search skillsets and indexers do everything. You only write the query-side .NET app.</p>
+</blockquote>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="11-azure-setup-managed-path">11. Azure Setup — Managed Path</h2>
+<blockquote>
+<p><strong>This chapter is completely standalone.</strong> Even if you already created resources in Part 2, follow every step here — managed path needs different configurations.</p>
+</blockquote>
+<h3 id="111-what-you-will-create">11.1 What You Will Create</h3>
+<table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Purpose</th>
+<th>SKU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Resource Group</strong></td>
+<td>Container for all resources</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Azure AI Search</strong></td>
+<td>Search index + built-in skillsets + indexer</td>
+<td><strong>Basic</strong> (learning default, lower cost)</td>
+</tr>
+<tr>
+<td><strong>Azure OpenAI</strong></td>
+<td>Chat (<strong>gpt-4o-mini</strong>) + Embeddings (text-embedding-3-large)</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><strong>Azure Blob Storage</strong></td>
+<td>Document storage (indexer data source)</td>
+<td>Standard LRS</td>
+</tr>
+<tr>
+<td><strong>Azure Document Intelligence</strong></td>
+<td>PDF/image extraction (called by skillset)</td>
+<td><strong>F0</strong> (free tier for learning)</td>
+</tr>
+<tr>
+<td><strong>Key Vault</strong></td>
+<td>Store endpoints and connection strings</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><strong>Application Insights + Log Analytics</strong></td>
+<td>Monitoring and logging</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>App Service Plan + Web App</strong></td>
+<td>Query API hosting</td>
+<td><strong>B1</strong> + .NET 8</td>
+</tr>
+<tr>
+<td><strong>RBAC role assignments</strong></td>
+<td>Least-privilege access between services</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>✅ Update (current implementation)</strong>: For this book's managed pipeline, <strong>Azure AI Search Basic works</strong> with skillsets/indexers and is used as the learning default.</p>
+</blockquote>
+<h3 id="112-deploy-infrastructure-bicep-first-current-path">11.2 Deploy Infrastructure (Bicep-first, current path)</h3>
+<pre><code class="language-powershell"># Step 1: Create resource group
+$RESOURCE_GROUP = &quot;rg-rag-managed&quot;
+az group create --name $RESOURCE_GROUP --location centralindia
+
+# Step 2: Preview changes
+az deployment group what-if `
+  --resource-group $RESOURCE_GROUP `
+  --template-file infra/main.bicep `
+  --parameters location=centralindia suffix=managed
+
+# Step 3: Deploy all managed-path resources
+az deployment group create `
+  --resource-group $RESOURCE_GROUP `
+  --template-file infra/main.bicep `
+  --parameters location=centralindia suffix=managed
+
+# Step 4: Show outputs (endpoints, IDs)
+az deployment group show `
+  --resource-group $RESOURCE_GROUP `
+  --name main `
+  --query properties.outputs
+</code></pre>
+<p>Optional low-cost tuning parameters already supported in <code>infra/main.bicep</code>:</p>
+<ul>
+<li><code>embeddingCapacity=10</code> (default)</li>
+<li><code>gptCapacity=1</code> (default)</li>
+<li><code>maxContextChunks=3</code> (default)</li>
+<li><code>maxChunkChars=500</code> (default)</li>
+<li><code>maxOutputTokens=200</code> (default)</li>
+</ul>
+<h3 id="113-managed-identity-rbac-what-is-automatic-vs-manual">11.3 Managed Identity + RBAC (what is automatic vs manual)</h3>
+<p><code>infra/main.bicep</code> already configures:</p>
+<ul>
+<li>System-assigned MI on Search and Web App</li>
+<li>Service-to-service RBAC assignments</li>
+<li>Search service auth mode = <code>aadOrApiKey</code></li>
+</ul>
+<p>For <strong>local development</strong> (DefaultAzureCredential from Azure CLI), grant your signed-in user:</p>
+<pre><code class="language-powershell">$USER_ID = az ad signed-in-user show --query id --output tsv
+$SEARCH_ID = az search service show --name search-rag-managed --resource-group rg-rag-managed --query id --output tsv
+$STORAGE_ID = az storage account show --name stragmanaged --resource-group rg-rag-managed --query id --output tsv
+
+az role assignment create --assignee $USER_ID --role &quot;Search Index Data Reader&quot; --scope $SEARCH_ID
+az role assignment create --assignee $USER_ID --role &quot;Search Service Contributor&quot; --scope $SEARCH_ID
+az role assignment create --assignee $USER_ID --role &quot;Storage Blob Data Contributor&quot; --scope $STORAGE_ID
+
+# Ensure AAD tokens are accepted by Search data-plane
+az search service update `
+  --name search-rag-managed `
+  --resource-group rg-rag-managed `
+  --auth-options aadOrApiKey `
+  --aad-auth-failure-mode http401WithBearerChallenge
+</code></pre>
+<h3 id="114-verify-all-resources">11.4 Verify All Resources</h3>
+<pre><code class="language-powershell"># Verify everything is created
+az resource list \
+  --resource-group rg-rag-managed \
+  --output table \
+  --query &quot;[].{Name:name, Type:type, Location:location}&quot;
+</code></pre>
+<p>Expected output — 10+ resources (plus one auto-created Smart Detection action group):</p>
+<pre><code>Name                      Type                                          Location
+------------------------  --------------------------------------------  --------
+search-rag-managed        Microsoft.Search/searchServices               centralindia
+openai-rag-managed        Microsoft.CognitiveServices/accounts          eastus2
+stragmanaged              Microsoft.Storage/storageAccounts              centralindia
+docintel-rag-managed      Microsoft.CognitiveServices/accounts          centralindia
+kv-rag-managed            Microsoft.KeyVault/vaults                     centralindia
+appinsights-rag-managed   Microsoft.Insights/components                 centralindia
+log-rag-managed           Microsoft.OperationalInsights/workspaces      centralindia
+plan-rag-managed          Microsoft.Web/serverfarms                     centralindia
+app-rag-managed           Microsoft.Web/sites                           centralindia
+</code></pre>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "In the managed path, Azure AI Search needs its own Managed Identity with RBAC roles — it must authenticate to Blob Storage, OpenAI, and Document Intelligence without API keys."</p>
+</blockquote>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="12-create-the-managed-pipeline">12. Create the Managed Pipeline</h2>
+<blockquote>
+<p><strong>This is the core of the managed path.</strong> You create the search index, skillset, data source, and indexer using a <strong>.NET console app</strong> (<code>ManagedRagSetup</code>). The project is in your folder — just run <code>dotnet run</code>.</p>
+</blockquote>
+<h3 id="121-how-the-managed-pipeline-works">12.1 How the Managed Pipeline Works</h3>
+<pre><code>Upload PDF to Blob Storage
+        │
+        ▼
+┌─────────────────────────────────────────────────┐
+│            Azure AI Search Indexer                │
+│  (Runs automatically on schedule or on-demand)   │
+│                                                   │
+│  Step 1: DATA SOURCE                              │
+│    └── Connects to Blob Storage container          │
+│    └── Detects new/changed/deleted blobs           │
+│                                                   │
+│  Step 2: SKILLSET (AI Enrichment Pipeline)        │
+│    ├── #1 Document Cracking                       │
+│    │   └── Built-in: extracts text from PDFs       │
+│    ├── #2 Text Split Skill                         │
+│    │   └── Chunks text (configurable page size)    │
+│    ├── #3 Azure OpenAI Embedding Skill             │
+│    │   └── Generates vectors for each chunk        │
+│    └── Knowledge Store (optional)                  │
+│        └── Saves enriched data to storage          │
+│                                                   │
+│  Step 3: INDEX                                    │
+│    └── Stores chunks + vectors + metadata          │
+│                                                   │
+│  Step 4: INDEXER                                  │
+│    └── Maps skillset outputs → index fields        │
+│    └── Runs on schedule (e.g., every 5 minutes)    │
+└─────────────────────────────────────────────────┘
+        │
+        ▼
+   Ready for queries
+</code></pre>
+<h3 id="122-real-world-approach-why-net-sdk-not-manual-commands">12.2 Real-World Approach: Why .NET SDK, Not Manual Commands</h3>
+<p>In production, <strong>nobody creates search indexes by running curl commands or clicking the Azure Portal</strong>. Here's what real teams do:</p>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>When Used</th>
+<th>Who Uses It</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Azure SDK (.NET/Python)</strong></td>
+<td>Production setup scripts in CI/CD</td>
+<td>.NET teams</td>
+</tr>
+<tr>
+<td><strong>Bicep / Terraform (IaC)</strong></td>
+<td>Production — infrastructure-first teams</td>
+<td>DevOps/Platform teams</td>
+</tr>
+<tr>
+<td><strong>Azure Portal wizard</strong></td>
+<td>Initial prototyping only</td>
+<td>Proof-of-concept phase</td>
+</tr>
+<tr>
+<td><strong>REST API (curl)</strong></td>
+<td>Never in production</td>
+<td>Only for learning/debugging</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why .NET SDK wins for .NET teams:</strong>
+- <strong>Same language</strong> — your team already knows C#, no need to learn Bicep/HCL
+- <strong>Version-controlled</strong> — the setup project is in Git, reviewable in PRs (Pull Requests)
+- <strong>Repeatable</strong> — <code>dotnet run</code> creates the same pipeline in dev, staging, production
+- <strong>Idempotent</strong> — <code>CreateOrUpdate</code> methods ensure no duplicates, safe to run repeatedly
+- <strong>Typed</strong> — compile-time safety, IntelliSense, no YAML/JSON typos</p>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "We use a .NET console app with the Azure.Search.Documents SDK to create the search index, data source, skillset, and indexer. It uses <code>CreateOrUpdate</code> methods which are idempotent — safe to run in CI/CD repeatedly. The same code deploys to dev, staging, and production with different appsettings."</p>
+</blockquote>
+<h3 id="123-the-managedragsetup-project-already-in-your-folder">12.3 The ManagedRagSetup Project — Already in Your Folder</h3>
+<p>The project is ready to run at <code>ManagedRagSetup/</code>. Here's the structure:</p>
+<pre><code>ManagedRagSetup/
+  ManagedRagSetup.csproj      ← Project file (Azure.Search.Documents + Azure.Identity)
+  Program.cs                   ← Creates index → data source → skillset → indexer
+  appsettings.json             ← Dev environment config
+  appsettings.prod.json        ← Production environment config
+</code></pre>
+<p><strong>NuGet packages used:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Version</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Azure.Search.Documents</code></td>
+<td>11.6.0</td>
+<td><code>SearchIndexClient</code> (manage indexes) + <code>SearchIndexerClient</code> (manage data sources, skillsets, indexers)</td>
+</tr>
+<tr>
+<td><code>Azure.Identity</code></td>
+<td>1.13.2</td>
+<td><code>DefaultAzureCredential</code> — Managed Identity in cloud, Azure CLI locally</td>
+</tr>
+<tr>
+<td><code>Microsoft.Extensions.Configuration</code></td>
+<td>8.0.0</td>
+<td>Load appsettings.json</td>
+</tr>
+<tr>
+<td><code>Microsoft.Extensions.Configuration.Json</code></td>
+<td>8.0.1</td>
+<td>JSON config provider</td>
+</tr>
+</tbody>
+</table>
+<h3 id="124-configuration-appsettingsjson">12.4 Configuration — appsettings.json</h3>
+<p><strong>ManagedRagSetup/appsettings.json</strong> (dev):</p>
+<pre><code class="language-json">{
+  &quot;AzureAISearch&quot;: {
+    &quot;Endpoint&quot;: &quot;https://search-rag-managed.search.windows.net&quot;,
+    &quot;IndexName&quot;: &quot;rag-index&quot;
+  },
+  &quot;AzureOpenAI&quot;: {
+    &quot;Endpoint&quot;: &quot;https://openai-rag-managed.openai.azure.com&quot;,
+    &quot;EmbeddingDeployment&quot;: &quot;text-embedding-3-large&quot;
+  },
+  &quot;BlobStorage&quot;: {
+    &quot;ConnectionString&quot;: &quot;ResourceId=/subscriptions/{sub-id}/resourceGroups/rg-rag-managed/providers/Microsoft.Storage/storageAccounts/stragmanaged&quot;,
+    &quot;ContainerName&quot;: &quot;documents&quot;
+  },
+  &quot;Pipeline&quot;: {
+    &quot;ChunkSize&quot;: 2000,
+    &quot;ChunkOverlap&quot;: 500,
+    &quot;IndexerScheduleMinutes&quot;: 5
+  }
+}
+</code></pre>
+<p><strong>ManagedRagSetup/appsettings.prod.json</strong> (production overrides):</p>
+<pre><code class="language-json">{
+  &quot;AzureAISearch&quot;: {
+    &quot;Endpoint&quot;: &quot;https://search-rag-prod.search.windows.net&quot;
+  },
+  &quot;AzureOpenAI&quot;: {
+    &quot;Endpoint&quot;: &quot;https://openai-rag-prod.openai.azure.com&quot;
+  },
+  &quot;BlobStorage&quot;: {
+    &quot;ConnectionString&quot;: &quot;ResourceId=/subscriptions/{sub-id}/resourceGroups/rg-rag-prod/providers/Microsoft.Storage/storageAccounts/stragprod&quot;
+  },
+  &quot;Pipeline&quot;: {
+    &quot;IndexerScheduleMinutes&quot;: 60
+  }
+}
+</code></pre>
+<blockquote>
+<p><strong>Note</strong>: Replace <code>{sub-id}</code> with your actual Azure subscription ID. The <code>ResourceId=</code> connection string format uses Managed Identity — no keys or passwords.</p>
+</blockquote>
+<h3 id="125-programcs-what-it-does-step-by-step">12.5 Program.cs — What It Does (Step by Step)</h3>
+<p>Open <code>ManagedRagSetup/Program.cs</code>. The code runs four steps in sequence. Here's what each step does and the key SDK classes:</p>
+<h4 id="step-1-create-the-search-index">Step 1: Create the Search Index</h4>
+<p>Uses <code>SearchIndexClient.CreateOrUpdateIndex()</code> to create the index with:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chunk_id</code></td>
+<td><code>Edm.String</code> (Key)</td>
+<td>Unique ID for each chunk</td>
+</tr>
+<tr>
+<td><code>parent_id</code></td>
+<td><code>Edm.String</code></td>
+<td>Links chunk back to original document</td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td><code>Edm.String</code> (Searchable, Filterable)</td>
+<td>Document filename</td>
+</tr>
+<tr>
+<td><code>chunk</code></td>
+<td><code>Edm.String</code> (Searchable)</td>
+<td>The actual text content — keyword search target</td>
+</tr>
+<tr>
+<td><code>text_vector</code></td>
+<td><code>Collection(Edm.Single)</code> — 3072 dimensions</td>
+<td>Embedding vector — vector search target</td>
+</tr>
+<tr>
+<td><code>category</code></td>
+<td><code>Edm.String</code> (Filterable, Facetable)</td>
+<td>Category label for filtering</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Vector search config:</strong>
+- <strong>Algorithm</strong>: HNSW (Hierarchical Navigable Small World) — <code>m=4</code>, <code>efConstruction=400</code>, <code>efSearch=500</code>, cosine metric
+- <strong>Vectorizer</strong>: Azure OpenAI — the index auto-generates embeddings at query time using text-embedding-3-large
+- <strong>Semantic config</strong>: <code>semantic-config</code> with <code>chunk</code> as content field and <code>title</code> as title field</p>
+<pre><code class="language-csharp">// Key SDK classes used:
+var index = new SearchIndex(indexName)
+{
+    Fields = { ... },
+    VectorSearch = new VectorSearch { Algorithms = { ... }, Profiles = { ... }, Vectorizers = { ... } },
+    SemanticSearch = new SemanticSearch { Configurations = { ... } }
+};
+indexClient.CreateOrUpdateIndex(index);
+</code></pre>
+<h4 id="step-2-create-the-data-source">Step 2: Create the Data Source</h4>
+<p>Uses <code>SearchIndexerClient.CreateOrUpdateDataSourceConnection()</code> to connect to Blob Storage:</p>
+<pre><code class="language-csharp">var dataSource = new SearchIndexerDataSourceConnection(
+    name: &quot;rag-blob-datasource&quot;,
+    type: SearchIndexerDataSourceType.AzureBlob,
+    connectionString: blobConnectionString,     // ResourceId=... (Managed Identity)
+    container: new SearchIndexerDataContainer(containerName));
+indexerClient.CreateOrUpdateDataSourceConnection(dataSource);
+</code></pre>
+<blockquote>
+<p><strong>Managed Identity connection</strong>: The <code>ResourceId=</code> format means no storage account keys in config. The search service's Managed Identity accesses Blob Storage via RBAC (Role-Based Access Control).</p>
+</blockquote>
+<h4 id="step-3-create-the-skillset">Step 3: Create the Skillset</h4>
+<p>Uses <code>SearchIndexerClient.CreateOrUpdateSkillset()</code> with two skills:</p>
+<table>
+<thead>
+<tr>
+<th>Skill</th>
+<th>SDK Class</th>
+<th>What It Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Text Split</strong></td>
+<td><code>SplitSkill</code></td>
+<td>Splits document text into chunks (2000 chars, 500 overlap)</td>
+</tr>
+<tr>
+<td><strong>Embedding</strong></td>
+<td><code>AzureOpenAIEmbeddingSkill</code></td>
+<td>Generates 3072-dimension vectors for each chunk</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Index Projections</strong> map the one-to-many relationship: one document → many chunks. Each chunk becomes its own search document with <code>parent_id</code> linking back to the source.</p>
+<pre><code class="language-csharp">var skillset = new SearchIndexerSkillset(&quot;rag-skillset&quot;, new List&lt;SearchIndexerSkill&gt;
+{
+    new SplitSkill(...) { TextSplitMode = TextSplitMode.Pages, MaximumPageLength = 2000 },
+    new AzureOpenAIEmbeddingSkill(...) { DeploymentName = &quot;text-embedding-3-large&quot; }
+})
+{
+    IndexProjections = new SearchIndexerIndexProjection(...)
+};
+</code></pre>
+<h4 id="step-4-create-the-indexer">Step 4: Create the Indexer</h4>
+<p>Uses <code>SearchIndexerClient.CreateOrUpdateIndexer()</code> — ties data source, index, and skillset together:</p>
+<pre><code class="language-csharp">var indexer = new SearchIndexer(&quot;rag-indexer&quot;, &quot;rag-blob-datasource&quot;, indexName)
+{
+    SkillsetName = &quot;rag-skillset&quot;,
+    Schedule = new IndexingSchedule(TimeSpan.FromMinutes(5)),   // auto-runs every 5 min
+  Parameters = new IndexingParameters
+  {
+    IndexingParametersConfiguration = new IndexingParametersConfiguration
+    {
+      DataToExtract = BlobIndexerDataToExtract.ContentAndMetadata,
+      ParsingMode = BlobIndexerParsingMode.Default,
+      ImageAction = BlobIndexerImageAction.None    // lower cost for learning mode
+    }
+  }
+};
+indexerClient.CreateOrUpdateIndexer(indexer);
+</code></pre>
+<h3 id="126-run-it">12.6 Run It</h3>
+<pre><code class="language-bash"># From the project folder
+cd ManagedRagSetup
+
+# Run for dev (default)
+dotnet run
+
+# Run for production
+dotnet run -- --environment prod
+</code></pre>
+<p><strong>Expected output:</strong></p>
+<pre><code>═══════════════════════════════════════════════════
+  ManagedRagSetup — Environment: dev
+  Search: https://search-rag-managed.search.windows.net
+  Index:  rag-index
+═══════════════════════════════════════════════════
+
+[1/4] Creating search index...
+  ✓ Index 'rag-index' created/updated
+
+[2/4] Creating data source...
+  ✓ Data source 'rag-blob-datasource' → container 'documents'
+
+[3/4] Creating skillset...
+  ✓ Skillset 'rag-skillset' (SplitSkill + EmbeddingSkill)
+
+[4/4] Creating indexer...
+  ✓ Indexer 'rag-indexer' (schedule: every 5 min)
+
+═══════════════════════════════════════════════════
+  ✅ Managed pipeline setup complete!
+  Upload PDFs to Blob Storage → indexer processes them automatically.
+═══════════════════════════════════════════════════
+</code></pre>
+<p><strong>What this single command does:</strong>
+1. Creates the search index with all fields, vector search (HNSW), and semantic config
+2. Creates the data source pointing to Blob Storage (via Managed Identity)
+3. Creates the skillset with text splitting + embedding generation
+4. Creates the indexer with scheduling and field mappings
+5. All idempotent — safe to run repeatedly (uses <code>CreateOrUpdate</code>)</p>
+<h3 id="127-upload-documents-and-verify">12.7 Upload Documents and Verify</h3>
+<pre><code class="language-powershell"># Upload a test document
+az storage blob upload `
+  --account-name stragmanaged `
+  --container-name documents `
+  --file .\sample-contract.pdf `
+  --name sample-contract.pdf `
+  --auth-mode login
+
+# Trigger indexer immediately via REST (works across CLI versions)
+$TOKEN = az account get-access-token --resource &quot;https://search.azure.com&quot; --query accessToken --output tsv
+Invoke-RestMethod -Uri &quot;https://search-rag-managed.search.windows.net/indexers/rag-indexer/run?api-version=2024-07-01&quot; `
+  -Method POST `
+  -Headers @{ Authorization = &quot;Bearer $TOKEN&quot; }
+
+# Check indexer status
+$STATUS = Invoke-RestMethod -Uri &quot;https://search-rag-managed.search.windows.net/indexers/rag-indexer/status?api-version=2024-07-01&quot; `
+  -Headers @{ Authorization = &quot;Bearer $TOKEN&quot; }
+$STATUS.lastResult
+</code></pre>
+<p><strong>Expected Output:</strong></p>
+<pre><code>Status:           success
+Items Processed:  1
+Items Failed:     0
+</code></pre>
+<h3 id="128-managed-pipeline-settings-reference">12.8 Managed Pipeline Settings Reference</h3>
+<p>All settings are in <code>appsettings.json</code> — change them and re-run <code>dotnet run</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Config Key</th>
+<th>Options</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Chunk Size</strong></td>
+<td><code>Pipeline:ChunkSize</code></td>
+<td>500–10000 chars</td>
+<td>2000</td>
+</tr>
+<tr>
+<td><strong>Chunk Overlap</strong></td>
+<td><code>Pipeline:ChunkOverlap</code></td>
+<td>0–overlap</td>
+<td>500 (25% of chunk size)</td>
+</tr>
+<tr>
+<td><strong>Embedding Model</strong></td>
+<td><code>AzureOpenAI:EmbeddingDeployment</code></td>
+<td>text-embedding-3-small/large</td>
+<td>text-embedding-3-large</td>
+</tr>
+<tr>
+<td><strong>Indexer Schedule</strong></td>
+<td><code>Pipeline:IndexerScheduleMinutes</code></td>
+<td>5–1440 (minutes)</td>
+<td>5 (dev), 60 (prod)</td>
+</tr>
+<tr>
+<td><strong>Vector Dimensions</strong></td>
+<td>In <code>Program.cs</code> → <code>VectorSearchDimensions</code></td>
+<td>1536 or 3072</td>
+<td>3072</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Changing settings</strong>: Edit <code>appsettings.json</code> → commit to Git → CI/CD runs <code>dotnet run</code> → pipeline updated. Full audit trail.</p>
+</blockquote>
+<h3 id="129-under-the-hood-what-the-sdk-generates-rest-api-reference">12.9 Under the Hood: What the SDK Generates (REST API Reference)</h3>
+<blockquote>
+<p><strong>This section is for interview knowledge only.</strong> You never call REST directly — the SDK makes these calls. But interviewers may ask "what does the REST API look like?"</p>
+</blockquote>
+<p>When the SDK calls <code>CreateOrUpdateIndex</code>, <code>CreateOrUpdateDataSourceConnection</code>, etc., it makes these REST API calls internally:</p>
+<p><strong>Index</strong> — <code>PUT /indexes/rag-index?api-version=2024-07-01</code>:</p>
+<pre><code class="language-json">{
+  &quot;fields&quot;: [
+    { &quot;name&quot;: &quot;chunk_id&quot;, &quot;type&quot;: &quot;Edm.String&quot;, &quot;key&quot;: true },
+    { &quot;name&quot;: &quot;chunk&quot;, &quot;type&quot;: &quot;Edm.String&quot;, &quot;searchable&quot;: true },
+    { &quot;name&quot;: &quot;text_vector&quot;, &quot;type&quot;: &quot;Collection(Edm.Single)&quot;, &quot;dimensions&quot;: 3072 }
+  ],
+  &quot;vectorSearch&quot;: { &quot;algorithms&quot;: [{ &quot;name&quot;: &quot;hnsw-algo&quot;, &quot;kind&quot;: &quot;hnsw&quot; }] },
+  &quot;semantic&quot;: { &quot;configurations&quot;: [{ &quot;name&quot;: &quot;semantic-config&quot; }] }
+}
+</code></pre>
+<p><strong>Data Source</strong> — <code>PUT /datasources/rag-blob-datasource</code>:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;azureblob&quot;,
+  &quot;credentials&quot;: { &quot;connectionString&quot;: &quot;ResourceId=/subscriptions/.../storageAccounts/stragmanaged&quot; },
+  &quot;container&quot;: { &quot;name&quot;: &quot;documents&quot; }
+}
+</code></pre>
+<p><strong>Skillset</strong> — <code>PUT /skillsets/rag-skillset</code>:</p>
+<pre><code class="language-json">{
+  &quot;skills&quot;: [
+    { &quot;@odata.type&quot;: &quot;#Microsoft.Skills.Text.SplitSkill&quot;, &quot;maximumPageLength&quot;: 2000, &quot;pageOverlapLength&quot;: 500 },
+    { &quot;@odata.type&quot;: &quot;#Microsoft.Skills.Text.AzureOpenAIEmbeddingSkill&quot;, &quot;modelName&quot;: &quot;text-embedding-3-large&quot; }
+  ],
+  &quot;indexProjections&quot;: { &quot;projectionMode&quot;: &quot;generatedKeyAsId&quot; }
+}
+</code></pre>
+<p><strong>Indexer</strong> — <code>PUT /indexers/rag-indexer</code>:</p>
+<pre><code class="language-json">{
+  &quot;dataSourceName&quot;: &quot;rag-blob-datasource&quot;,
+  &quot;targetIndexName&quot;: &quot;rag-index&quot;,
+  &quot;skillsetName&quot;: &quot;rag-skillset&quot;,
+  &quot;schedule&quot;: { &quot;interval&quot;: &quot;PT5M&quot; }
+}
+</code></pre>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="interview-point-the-rest-api-uses-put-not-post-because-these-are-named-resources-with-create-or-update-semantics-idempotent-by-design-the-net-sdks-createorupdate-methods-wrap-these-put-calls-in-production-we-run-the-setup-project-via-cicd-nobody-calls-rest-manually">&gt; <strong>🎯 Interview Point</strong>: "The REST API uses PUT (not POST) because these are named resources with create-or-update semantics — idempotent by design. The .NET SDK's <code>CreateOrUpdate</code> methods wrap these PUT calls. In production, we run the setup project via CI/CD — nobody calls REST manually."</h2>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="13-build-the-query-side-net-app">13. Build the Query-Side .NET App</h2>
+<blockquote>
+<p><strong>In the managed path, you only write query-side code.</strong> The ingestion is fully handled by the indexer/skillset (set up in Chapter 12). Your .NET app sends search queries and generates AI answers.</p>
+</blockquote>
+<h3 id="131-the-managedragapp-project-already-in-your-folder">13.1 The ManagedRagApp Project — Already in Your Folder</h3>
+<p>The project is ready to run at <code>ManagedRagApp/</code>. Here's the structure:</p>
+<pre><code>ManagedRagApp/
+  ManagedRagApp.csproj                 ← Project file (Web API)
+  Program.cs                            ← Wire up DI (Dependency Injection), Azure clients
+  appsettings.json                      ← Endpoints and deployment names
+  Dockerfile                            ← For container deployment
+  Controllers/
+    ChatController.cs                   ← POST /api/chat + GET /api/chat/health
+  Services/
+    SearchService.cs                    ← Hybrid search (keyword + vector + semantic ranking)
+    ChatService.cs                      ← gpt-4o-mini answer generation + 429 handling + low-cost limits
+  Models/
+    AzureSettings.cs                    ← Configuration binding classes
+    ChatModels.cs                       ← Request/response DTOs (Data Transfer Objects)
+</code></pre>
+<p><strong>NuGet packages used:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Version</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Azure.Search.Documents</code></td>
+<td>11.6.0</td>
+<td><code>SearchClient</code> for querying the index</td>
+</tr>
+<tr>
+<td><code>Azure.AI.OpenAI</code></td>
+<td>2.1.0</td>
+<td><code>AzureOpenAIClient</code> for chat completions (gpt-4o-mini default)</td>
+</tr>
+<tr>
+<td><code>Azure.Identity</code></td>
+<td>1.13.2</td>
+<td><code>DefaultAzureCredential</code> — no passwords, Managed Identity</td>
+</tr>
+<tr>
+<td><code>Azure.Monitor.OpenTelemetry.AspNetCore</code></td>
+<td>1.3.0</td>
+<td>Application Insights telemetry</td>
+</tr>
+<tr>
+<td><code>Microsoft.Extensions.Azure</code></td>
+<td>1.8.0</td>
+<td>Azure client DI integration</td>
+</tr>
+</tbody>
+</table>
+<h3 id="132-configuration-appsettingsjson">13.2 Configuration — appsettings.json</h3>
+<pre><code class="language-json">{
+  &quot;AzureAISearch&quot;: {
+    &quot;Endpoint&quot;: &quot;https://search-rag-managed.search.windows.net&quot;,
+    &quot;IndexName&quot;: &quot;rag-index&quot;,
+    &quot;SemanticConfigName&quot;: &quot;semantic-config&quot;
+  },
+  &quot;AzureOpenAI&quot;: {
+    &quot;Endpoint&quot;: &quot;https://openai-rag-managed.openai.azure.com&quot;,
+    &quot;ChatDeployment&quot;: &quot;gpt-4o-mini&quot;,
+    &quot;EmbeddingDeployment&quot;: &quot;text-embedding-3-large&quot;
+  },
+  &quot;RagLimits&quot;: {
+    &quot;MaxContextChunks&quot;: 3,
+    &quot;MaxChunkChars&quot;: 500,
+    &quot;MaxOutputTokens&quot;: 200
+  }
+}
+</code></pre>
+<h3 id="133-how-the-code-works-file-by-file">13.3 How the Code Works — File by File</h3>
+<h4 id="programcs-dependency-injection-setup">Program.cs — Dependency Injection Setup</h4>
+<p>Registers Azure SDK clients and application services:</p>
+<pre><code class="language-csharp">var credential = new DefaultAzureCredential();
+
+// Register Azure clients — singleton, reused across all requests
+builder.Services.AddSingleton(new SearchClient(
+    new Uri(searchSettings.Endpoint), searchSettings.IndexName, credential));
+builder.Services.AddSingleton(new AzureOpenAIClient(
+    new Uri(openAISettings.Endpoint), credential));
+
+// Register services
+builder.Services.AddSingleton&lt;SearchService&gt;();
+builder.Services.AddSingleton&lt;ChatService&gt;();
+
+// Add Application Insights monitoring
+builder.Services.AddOpenTelemetry().UseAzureMonitor();
+</code></pre>
+<h4 id="searchservicecs-hybrid-search-the-key-file">SearchService.cs — Hybrid Search (The Key File)</h4>
+<p>This is the most important file. It runs <strong>hybrid search</strong> (keyword + vector + semantic ranking) in a single call:</p>
+<pre><code class="language-csharp">public async Task&lt;List&lt;SearchChunk&gt;&gt; HybridSearchAsync(string query, string? category = null, int topK = 3)
+{
+    var options = new SearchOptions
+    {
+        Size = topK,
+        QueryType = SearchQueryType.Semantic,                    // Enable semantic ranking
+        SemanticSearch = new SemanticSearchOptions
+        {
+            SemanticConfigurationName = _settings.SemanticConfigName,
+            QueryCaption = new QueryCaption(QueryCaptionType.Extractive)
+        },
+        VectorSearch = new VectorSearchOptions
+        {
+            Queries =
+            {
+                new VectorizableTextQuery(query)                 // ← Index vectorizer generates embedding
+                {
+                    KNearestNeighborsCount = topK,
+                    Fields = { &quot;text_vector&quot; }
+                }
+            }
+        },
+        Select = { &quot;chunk_id&quot;, &quot;chunk&quot;, &quot;title&quot;, &quot;category&quot; }
+    };
+
+    var results = await _searchClient.SearchAsync&lt;SearchDocument&gt;(query, options);
+    // ... map results to SearchChunk list
+}
+</code></pre>
+<blockquote>
+<p><strong>Key difference from Custom Path</strong>: Notice we use <code>VectorizableTextQuery</code> instead of generating embeddings ourselves. The index's vectorizer (configured in Chapter 12's setup project) handles embedding at query time too. This means <strong>zero embedding code</strong> in the query app.</p>
+</blockquote>
+<h4 id="chatservicecs-gpt-4o-mini-answer-generation-low-cost-429-safe">ChatService.cs — gpt-4o-mini Answer Generation (Low-Cost + 429-Safe)</h4>
+<p>Sends the question + retrieved chunks to gpt-4o-mini and returns a grounded answer:</p>
+<pre><code class="language-csharp">public async Task&lt;ChatResponse&gt; GenerateAnswerAsync(string question, List&lt;SearchChunk&gt; chunks)
+{
+    var chatClient = _openAIClient.GetChatClient(_settings.ChatDeployment);
+
+  // Low-cost context shaping: cap chunks + trim content
+  var selected = chunks.Take(3).ToList();
+  var context = string.Join(&quot;\n\n&quot;, selected.Select((c, i) =&gt;
+    $&quot;[Source {i + 1}: {c.Title}]\n{c.Content[..Math.Min(c.Content.Length, 500)]}&quot;));
+
+    var systemPrompt = @&quot;You are an AI assistant that answers questions based ONLY on the provided context.
+    Rules:
+    1. Answer ONLY from the provided context.
+    2. Cite sources using [Source N] format after each claim.
+    3. Never make up information not in the context.&quot;;
+
+    // Max output tokens kept small and 429 retry logic applied in service
+    // ... send to gpt-4o-mini and return ChatResponse with Answer + Citations + TokenUsage
+}
+</code></pre>
+<h4 id="chatcontrollercs-api-endpoint">ChatController.cs — API Endpoint</h4>
+<p>Two endpoints:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Method</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/api/chat</code></td>
+<td>POST</td>
+<td>Accepts <code>{ question, category?, topK? }</code> → returns answer with citations</td>
+</tr>
+<tr>
+<td><code>/api/chat/health</code></td>
+<td>GET</td>
+<td>Health check for load balancers and CI/CD</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Request flow</strong>: <code>ChatController</code> → <code>SearchService.HybridSearchAsync()</code> → <code>ChatService.GenerateAnswerAsync()</code> → response</p>
+<h3 id="134-run-and-test-locally">13.4 Run and Test Locally</h3>
+<pre><code class="language-bash"># From the project folder
+cd ManagedRagApp
+
+# Restore packages and run
+dotnet run
+</code></pre>
+<pre><code class="language-bash"># Test the health endpoint
+curl https://localhost:5001/api/chat/health
+
+# Test the chat endpoint
+curl -X POST https://localhost:5001/api/chat \
+  -H &quot;Content-Type: application/json&quot; \
+  -d &quot;{\&quot;question\&quot;: \&quot;What are the termination clauses?\&quot;, \&quot;category\&quot;: \&quot;contracts\&quot;}&quot;
+</code></pre>
+<p><strong>Example response:</strong></p>
+<pre><code class="language-json">{
+  &quot;answer&quot;: &quot;The termination clauses state that either party may terminate with 90 days written notice [Source 1]. Early termination incurs a fee of 25% of remaining contract value [Source 2].&quot;,
+  &quot;citations&quot;: [
+    { &quot;index&quot;: 1, &quot;title&quot;: &quot;vendor-contract-2025.pdf&quot;, &quot;chunkId&quot;: &quot;abc123&quot;, &quot;relevanceScore&quot;: 3.42 },
+    { &quot;index&quot;: 2, &quot;title&quot;: &quot;vendor-contract-2025.pdf&quot;, &quot;chunkId&quot;: &quot;def456&quot;, &quot;relevanceScore&quot;: 3.18 }
+  ],
+  &quot;tokenUsage&quot;: { &quot;promptTokens&quot;: 2730, &quot;completionTokens&quot;: 85, &quot;totalTokens&quot;: 2815 }
+}
+</code></pre>
+<h3 id="135-what-you-write-vs-what-azure-handles">13.5 What You Write vs What Azure Handles</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Custom Path (Part 2)</th>
+<th>Managed Path (This Chapter)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Document extraction</td>
+<td>Your C# code calls Document Intelligence</td>
+<td>Indexer's built-in document cracking</td>
+</tr>
+<tr>
+<td>Chunking</td>
+<td>Your C# code splits text</td>
+<td>SplitSkill in skillset</td>
+</tr>
+<tr>
+<td>Embedding generation</td>
+<td>Your C# code calls Azure OpenAI</td>
+<td>AzureOpenAIEmbeddingSkill</td>
+</tr>
+<tr>
+<td>Indexing documents</td>
+<td>Your C# code calls SearchClient.IndexDocumentsAsync</td>
+<td>Indexer does it automatically</td>
+</tr>
+<tr>
+<td><strong>Search + Answer</strong></td>
+<td><strong>Your C# code</strong></td>
+<td><strong>Your C# code (same)</strong></td>
+</tr>
+</tbody>
+</table>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="interview-point-in-the-managed-path-my-net-app-has-zero-ingestion-code-i-only-write-searchservice-hybrid-search-with-vectorizabletextquery-the-index-vectorizer-handles-embeddings-and-chatservice-gpt-4o-mini-with-retrieved-context-low-cost-limits-and-retry-on-rate-limits-the-managedragsetup-project-creates-the-pipeline-and-azure-ai-search-handles-all-document-processing-through-its-indexer">&gt; <strong>🎯 Interview Point</strong>: "In the managed path, my .NET app has zero ingestion code. I only write SearchService (hybrid search with VectorizableTextQuery — the index vectorizer handles embeddings) and ChatService (gpt-4o-mini with retrieved context, low-cost limits, and retry on rate limits). The ManagedRagSetup project creates the pipeline, and Azure AI Search handles all document processing through its indexer."</h2>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="14-deploy-and-cicd-managed-path">14. Deploy and CI/CD — Managed Path</h2>
+<h3 id="141-dockerfile">14.1 Dockerfile</h3>
+<p>Already in <code>ManagedRagApp/Dockerfile</code>:</p>
+<pre><code class="language-dockerfile">FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY *.csproj ./
+RUN dotnet restore
+COPY . .
+RUN dotnet publish -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+COPY --from=build /app/publish .
+EXPOSE 8080
+ENTRYPOINT [&quot;dotnet&quot;, &quot;ManagedRagApp.dll&quot;]
+</code></pre>
+<h3 id="142-deploy-to-azure-app-service">14.2 Deploy to Azure App Service</h3>
+<blockquote>
+<p><strong>Current repo note</strong>: <code>infra/main.bicep</code> already creates <code>plan-rag-managed</code> and <code>app-rag-managed</code>. Use the commands below only if you want to recreate or adjust manually.</p>
+</blockquote>
+<pre><code class="language-bash"># Variables
+APP_NAME=&quot;app-rag-managed&quot;
+PLAN_NAME=&quot;plan-rag-managed&quot;
+RESOURCE_GROUP=&quot;rg-rag-managed&quot;
+SEARCH_NAME=&quot;search-rag-managed&quot;
+OPENAI_NAME=&quot;openai-rag-managed&quot;
+APPINSIGHTS_NAME=&quot;appinsights-rag-managed&quot;
+
+# Login
+az login
+
+# Create App Service Plan (Linux, B1 low-cost default for learning)
+az appservice plan create \
+  --name $PLAN_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --sku B1 \
+  --is-linux
+
+# Create Web App
+az webapp create \
+  --name $APP_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --plan $PLAN_NAME \
+  --runtime &quot;DOTNETCORE:8.0&quot;
+
+# Enable Managed Identity
+az webapp identity assign \
+  --name $APP_NAME \
+  --resource-group $RESOURCE_GROUP
+
+# Get Web App principal ID
+APP_PRINCIPAL=$(az webapp identity show \
+  --name $APP_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --query principalId -o tsv)
+
+# Grant RBAC roles
+SEARCH_ID=$(az search service show --name $SEARCH_NAME --resource-group $RESOURCE_GROUP --query id -o tsv)
+OPENAI_ID=$(az cognitiveservices account show --name $OPENAI_NAME --resource-group $RESOURCE_GROUP --query id -o tsv)
+APPINSIGHTS_CONN=$(az monitor app-insights component show \
+  --app $APPINSIGHTS_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --query connectionString -o tsv)
+
+az role assignment create --assignee $APP_PRINCIPAL --role &quot;Search Index Data Reader&quot; --scope $SEARCH_ID
+az role assignment create --assignee $APP_PRINCIPAL --role &quot;Cognitive Services OpenAI User&quot; --scope $OPENAI_ID
+
+# Configure app settings (no secrets — just endpoints)
+az webapp config appsettings set \
+  --name $APP_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --settings \
+    AzureAISearch__Endpoint=&quot;https://${SEARCH_NAME}.search.windows.net&quot; \
+    AzureAISearch__IndexName=&quot;rag-index&quot; \
+    AzureAISearch__SemanticConfigName=&quot;semantic-config&quot; \
+    AzureOpenAI__Endpoint=&quot;https://${OPENAI_NAME}.openai.azure.com&quot; \
+    AzureOpenAI__ChatDeployment=&quot;gpt-4o-mini&quot; \
+    AzureOpenAI__EmbeddingDeployment=&quot;text-embedding-3-large&quot; \
+    APPLICATIONINSIGHTS_CONNECTION_STRING=&quot;$APPINSIGHTS_CONN&quot; \
+    RagLimits__MaxContextChunks=&quot;3&quot; \
+    RagLimits__MaxChunkChars=&quot;500&quot; \
+    RagLimits__MaxOutputTokens=&quot;200&quot;
+
+# Deploy the app
+cd ManagedRagApp
+dotnet publish -c Release -o ./publish
+cd publish &amp;&amp; zip -r ../deploy.zip . &amp;&amp; cd ..
+az webapp deploy --name $APP_NAME --resource-group $RESOURCE_GROUP --src-path deploy.zip --type zip
+</code></pre>
+<h3 id="143-cicd-pipeline-github-actions-setup-app">14.3 CI/CD Pipeline — GitHub Actions (Setup + App)</h3>
+<p>This is the <strong>real-world production pipeline</strong>. It runs the ManagedRagSetup project (to create/update the search pipeline) AND deploys the ManagedRagApp query API in a single workflow:</p>
+<pre><code class="language-yaml"># .github/workflows/deploy-managed.yml
+name: Deploy Managed RAG — Pipeline Setup + App
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AZURE_WEBAPP_NAME: app-rag-managed
+  RESOURCE_GROUP: rg-rag-managed
+  DOTNET_VERSION: '8.0.x'
+
+jobs:
+
+  # Job 1: Build and Test the .NET Query App
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore and Build
+        run: |
+          dotnet restore ManagedRagApp/ManagedRagApp.csproj
+          dotnet build ManagedRagApp --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build --verbosity normal
+
+      - name: Publish
+        run: dotnet publish ManagedRagApp -c Release -o ./publish
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: managed-rag-app
+          path: ./publish
+
+  # Job 2: Run ManagedRagSetup (create/update index, data source, skillset, indexer)
+  setup-search-pipeline:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Run ManagedRagSetup (production)
+        run: dotnet run --project ManagedRagSetup -- --environment prod
+
+      - name: Verify indexer is running
+        run: |
+          TOKEN=$(az account get-access-token --resource https://search.azure.com --query accessToken -o tsv)
+          curl -s &quot;https://search-rag-managed.search.windows.net/indexers/rag-indexer/status?api-version=2024-07-01&quot; \
+            -H &quot;Authorization: Bearer $TOKEN&quot; \
+            | jq -r '.lastResult.status'
+
+  # Job 3: Deploy App (depends on both build + pipeline setup)
+  deploy-app:
+    needs: [build-and-test, setup-search-pipeline]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: managed-rag-app
+          path: ./publish
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: ./publish
+
+      - name: Health check
+        run: |
+          sleep 30
+          STATUS=$(curl -s -o /dev/null -w &quot;%{http_code}&quot; \
+            https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/api/chat/health)
+          if [ &quot;$STATUS&quot; != &quot;200&quot; ]; then
+            echo &quot;Health check failed with status $STATUS&quot;
+            exit 1
+          fi
+</code></pre>
+<p><strong>Pipeline Flow:</strong></p>
+<pre><code>Push to main
+     │
+     ├── Job 1: Build + Test (ManagedRagApp — query API)
+     │
+     ├── Job 2: Setup Pipeline (ManagedRagSetup — dotnet run --environment prod)
+     │          Creates/updates: index → data source → skillset → indexer
+     │
+     └── Job 3: Deploy App (waits for Jobs 1 + 2)
+              └── Health check
+</code></pre>
+<blockquote>
+<p><strong>Key</strong>: Pipeline setup and app deploy together. If someone changes the chunk size in <code>appsettings.prod.json</code>, the CI/CD re-runs <code>dotnet run</code> and updates the pipeline in the same workflow. Single source of truth — all .NET, all in Git.</p>
+</blockquote>
+<h3 id="144-ingestion-automation-document-upload-pipeline">14.4 Ingestion Automation — Document Upload Pipeline</h3>
+<pre><code class="language-yaml"># .github/workflows/ingest-documents.yml
+name: Upload Documents to Managed Pipeline
+
+on:
+  push:
+    paths:
+      - 'documents/**'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload changed documents to Blob Storage
+        run: |
+          CHANGED=$(git diff --name-only HEAD~1 HEAD -- documents/)
+          for FILE in $CHANGED; do
+            echo &quot;Uploading $FILE...&quot;
+            az storage blob upload \
+              --account-name stragmanaged \
+              --container-name documents \
+              --file &quot;$FILE&quot; \
+              --name &quot;$(basename $FILE)&quot; \
+              --overwrite \
+              --auth-mode login
+          done
+
+      - name: Trigger indexer run
+        run: |
+          TOKEN=$(az account get-access-token --resource https://search.azure.com --query accessToken -o tsv)
+          curl -s -X POST &quot;https://search-rag-managed.search.windows.net/indexers/rag-indexer/run?api-version=2024-07-01&quot; \
+            -H &quot;Authorization: Bearer $TOKEN&quot;
+</code></pre>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="interview-point-we-have-two-cicd-pipelines-1-the-main-pipeline-runs-our-net-setup-project-dotnet-run-environment-prod-to-createupdate-the-search-pipeline-then-deploys-the-query-api-and-2-a-document-pipeline-uploads-new-files-to-blob-storage-and-triggers-the-indexer-infrastructure-is-provisioned-by-bicep-and-the-app-pipeline-behavior-is-automated-through-net-and-github-actions">&gt; <strong>🎯 Interview Point</strong>: "We have two CI/CD pipelines: (1) the main pipeline runs our .NET setup project (<code>dotnet run --environment prod</code>) to create/update the search pipeline, then deploys the query API, and (2) a document pipeline uploads new files to Blob Storage and triggers the indexer. Infrastructure is provisioned by Bicep, and the app + pipeline behavior is automated through .NET and GitHub Actions."</h2>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="15-security-and-monitoring-managed-path">15. Security and Monitoring — Managed Path</h2>
+<h3 id="151-production-security-checklist">15.1 Production Security Checklist</h3>
+<pre><code class="language-bash"># 1. Enable Managed Identity (already done in Step 14.2)
+
+# 2. Configure AI Search data-plane auth (recommended: AAD + API key compatibility)
+az search service update \
+  --name $SEARCH_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --auth-options aadOrApiKey \
+  --aad-auth-failure-mode http401WithBearerChallenge
+
+# 3. Create Private Endpoints (production requirement)
+# Private endpoint for AI Search
+az network private-endpoint create \
+  --name pe-search-managed \
+  --resource-group $RESOURCE_GROUP \
+  --vnet-name vnet-rag-managed \
+  --subnet subnet-private \
+  --private-connection-resource-id $SEARCH_ID \
+  --group-id searchService \
+  --connection-name connection-search
+
+# Private endpoint for OpenAI
+az network private-endpoint create \
+  --name pe-openai-managed \
+  --resource-group $RESOURCE_GROUP \
+  --vnet-name vnet-rag-managed \
+  --subnet subnet-private \
+  --private-connection-resource-id $OPENAI_ID \
+  --group-id account \
+  --connection-name connection-openai
+
+# Private endpoint for Storage
+az network private-endpoint create \
+  --name pe-storage-managed \
+  --resource-group $RESOURCE_GROUP \
+  --vnet-name vnet-rag-managed \
+  --subnet subnet-private \
+  --private-connection-resource-id $STORAGE_ID \
+  --group-id blob \
+  --connection-name connection-storage
+
+# 4. Enable VNet integration for App Service
+az webapp vnet-integration add \
+  --name $APP_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --vnet vnet-rag-managed \
+  --subnet subnet-app
+</code></pre>
+<h3 id="152-monitoring-setup">15.2 Monitoring Setup</h3>
+<pre><code class="language-bash"># Link Application Insights to web app
+APPINSIGHTS_KEY=$(az monitor app-insights component show \
+  --app appinsights-rag-managed \
+  --resource-group $RESOURCE_GROUP \
+  --query connectionString -o tsv)
+
+az webapp config appsettings set \
+  --name $APP_NAME \
+  --resource-group $RESOURCE_GROUP \
+  --settings \
+    APPLICATIONINSIGHTS_CONNECTION_STRING=&quot;$APPINSIGHTS_KEY&quot;
+
+# Monitor indexer health (run periodically)
+TOKEN=$(az account get-access-token --resource https://search.azure.com --query accessToken -o tsv)
+curl -s &quot;${SEARCH_ENDPOINT}/indexers/rag-indexer/status?api-version=2024-07-01&quot; \
+  -H &quot;Authorization: Bearer $TOKEN&quot; \
+  | python3 -c &quot;
+import json, sys
+data = json.load(sys.stdin)
+last = data.get('lastResult', {})
+print(f'Status: {last.get(\&quot;status\&quot;, \&quot;unknown\&quot;)}')
+print(f'Items Processed: {last.get(\&quot;itemsProcessed\&quot;, 0)}')
+print(f'Items Failed: {last.get(\&quot;itemsFailed\&quot;, 0)}')
+&quot;
+</code></pre>
+<h3 id="153-indexer-monitoring-alerts">15.3 Indexer Monitoring Alerts</h3>
+<p>Set up alerts for indexer failures:</p>
+<pre><code class="language-bash"># Create alert rule for indexer failures
+az monitor metrics alert create \
+  --name &quot;indexer-failure-alert&quot; \
+  --resource-group $RESOURCE_GROUP \
+  --scopes $SEARCH_ID \
+  --condition &quot;total DocumentsProcessedCount &lt; 1&quot; \
+  --window-size 1h \
+  --evaluation-frequency 15m \
+  --description &quot;Alert if indexer stops processing documents&quot;
+</code></pre>
+<h3 id="154-security-architecture-managed-path">15.4 Security Architecture — Managed Path</h3>
+<pre><code>┌─────────────────────────────────────────────────────────────────┐
+│  Virtual Network                                                 │
+│                                                                   │
+│  ┌──────────────┐     Private      ┌──────────────────┐         │
+│  │  App Service  │────Endpoint────▶│  Azure AI Search  │         │
+│  │ (Managed ID)  │                  │   (Managed ID)    │         │
+│  └──────────────┘                  └────────┬─────────┘         │
+│         │                                    │                    │
+│     Private EP                           Private EP               │
+│         │                          ┌─────────┼─────────┐         │
+│         ▼                          ▼         ▼         ▼         │
+│  ┌────────────┐          ┌───────────┐ ┌──────────┐ ┌────────┐  │
+│  │  Key Vault  │          │  OpenAI    │ │ Blob     │ │Doc     │  │
+│  │   (RBAC)    │          │  (RBAC)    │ │ Storage  │ │Intel   │  │
+│  └────────────┘          └───────────┘ └──────────┘ └────────┘  │
+│                                                                   │
+│  All traffic stays within VNet — no public internet exposure      │
+└─────────────────────────────────────────────────────────────────┘
+</code></pre>
+<h3 id="155-security-checklist-managed-path">15.5 Security Checklist — Managed Path</h3>
+<table>
+<thead>
+<tr>
+<th>Security Layer</th>
+<th>Implementation</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>App Authentication</td>
+<td>Managed Identity (DefaultAzureCredential)</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Search Authentication</td>
+<td>Managed Identity (Search → OpenAI, Storage, DocIntel)</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Secrets</td>
+<td>Key Vault with RBAC (no API keys in app settings)</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Private Endpoints + VNet Integration</td>
+<td>Required for production</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>HTTPS only (TLS 1.2+)</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Monitoring</td>
+<td>Application Insights + Indexer status alerts</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Access</td>
+<td>RBAC least-privilege roles per service</td>
+<td>Required</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Encryption at rest (service-managed)</td>
+<td>Automatic</td>
+</tr>
+<tr>
+<td>Indexer</td>
+<td>Disable public access after private endpoints configured</td>
+<td>Recommended</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>🎯 Interview Point</strong>: "The managed path has two identity layers — the App Service's Managed Identity for query operations, and the Search service's Managed Identity for indexer operations. Both use RBAC, no API keys."</p>
+</blockquote>
+<hr>
+<h1 id="part-4-custom-vs-managed-clear-comparison">Part 4: Custom vs Managed — Clear Comparison</h1>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="16-complete-comparison">16. Complete Comparison</h2>
+<h3 id="161-side-by-side-overview">16.1 Side-by-Side Overview</h3>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Custom Code Path (Part 2)</th>
+<th>Managed Path (Part 3)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ingestion Code</strong></td>
+<td>You write all code: extraction, chunking, embedding, indexing</td>
+<td>Zero code — skillset + indexer handles everything</td>
+</tr>
+<tr>
+<td><strong>Query Code</strong></td>
+<td>You write embedding generation + search + chat</td>
+<td>You write search + chat (vectorizer handles embedding)</td>
+</tr>
+<tr>
+<td><strong>Document Intelligence</strong></td>
+<td>Your code calls DI API, processes response</td>
+<td>Skillset calls DI automatically</td>
+</tr>
+<tr>
+<td><strong>Chunking</strong></td>
+<td>Your code splits text (full control over strategy)</td>
+<td>SplitSkill does it (configurable page size + overlap)</td>
+</tr>
+<tr>
+<td><strong>Embedding</strong></td>
+<td>Your code calls OpenAI embedding API</td>
+<td>EmbeddingSkill does it automatically</td>
+</tr>
+<tr>
+<td><strong>New Document Handling</strong></td>
+<td>Upload triggers your code (API endpoint or Azure Function)</td>
+<td>Upload to blob → indexer detects and processes automatically</td>
+</tr>
+<tr>
+<td><strong>Deleted Document Handling</strong></td>
+<td>Your code must detect and remove from index</td>
+<td>Indexer handles deletion tracking automatically</td>
+</tr>
+<tr>
+<td><strong>Schedule</strong></td>
+<td>You build scheduling (cron, timer trigger)</td>
+<td>Indexer has built-in schedule (<code>PT5M</code>, <code>PT1H</code>)</td>
+</tr>
+<tr>
+<td><strong>Azure AI Search SKU</strong></td>
+<td>Free or Basic works</td>
+<td>Basic works for learning; scale to Standard (S1) for higher throughput</td>
+</tr>
+<tr>
+<td><strong>Cost</strong></td>
+<td>Usually lower at very small scale; more app-side ingestion effort</td>
+<td>Similar at learning scale (Basic + B1), often higher at larger scale due Search tier</td>
+</tr>
+<tr>
+<td><strong>Debugging</strong></td>
+<td>Standard .NET debugging — breakpoints, logs, step-through</td>
+<td>Azure portal logs + indexer status API</td>
+</tr>
+<tr>
+<td><strong>Flexibility</strong></td>
+<td>Unlimited — any chunking strategy, any preprocessing</td>
+<td>Limited to available skills and configurations</td>
+</tr>
+<tr>
+<td><strong>CI/CD</strong></td>
+<td>Single pipeline: build + test + deploy (app + ingestion)</td>
+<td>Two pipelines: app deploy + document upload</td>
+</tr>
+<tr>
+<td><strong>Monitoring</strong></td>
+<td>Application Insights on your code</td>
+<td>Application Insights on app + indexer monitoring</td>
+</tr>
+<tr>
+<td><strong>Team Size</strong></td>
+<td>Needs .NET developer who understands the full pipeline</td>
+<td>Can be managed by someone comfortable with Azure portal/CLI</td>
+</tr>
+</tbody>
+</table>
+<h3 id="162-when-to-use-each">16.2 When to Use Each</h3>
+<p><strong>Use Custom Code Path When:</strong>
+- You need custom chunking strategies (sentence-based, semantic, domain-specific)
+- You want full debugging control (breakpoints in extraction, chunking, embedding)
+- Your documents require preprocessing (PII removal, format conversion, metadata enrichment)
+- You want to minimize Azure AI Search cost (can use Free/Basic tier)
+- You have .NET developers who want full ownership of the pipeline</p>
+<p><strong>Use Managed Path When:</strong>
+- You want the fastest path to production
+- Standard chunking (fixed-size pages with overlap) is sufficient
+- Your team prefers configuration over code
+- You want automatic handling of new/modified/deleted documents
+- You want built-in scheduling without writing timer triggers
+- You are comfortable starting on Basic Search and scaling to S1 when throughput requires it</p>
+<h3 id="163-cost-comparison-monthly-estimate">16.3 Cost Comparison (Monthly Estimate)</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Custom Path</th>
+<th>Managed Path</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Azure AI Search</td>
+<td>$0 (Free) or ~$75 (Basic)</td>
+<td>~$75 (Basic learning) or ~$250 (S1 production)</td>
+<td>Managed can run on Basic for learning</td>
+</tr>
+<tr>
+<td>Azure OpenAI (Embeddings)</td>
+<td>~$2-10</td>
+<td>~$2-10</td>
+<td>Similar cost</td>
+</tr>
+<tr>
+<td>Azure OpenAI (Chat)</td>
+<td>~$1-8</td>
+<td>~$1-8</td>
+<td>Similar with <code>gpt-4o-mini</code> + low token limits</td>
+</tr>
+<tr>
+<td>Document Intelligence</td>
+<td>~$1-5</td>
+<td>~$1-5</td>
+<td>Similar cost</td>
+</tr>
+<tr>
+<td>App Service</td>
+<td>~$13 (B1) to ~$55 (P1V3)</td>
+<td>~$13 (B1) to ~$55 (P1V3)</td>
+<td>Start with B1 for learning</td>
+</tr>
+<tr>
+<td>Blob Storage</td>
+<td>~$1-2</td>
+<td>~$1-2</td>
+<td>Similar cost</td>
+</tr>
+<tr>
+<td><strong>Total (Small Scale)</strong></td>
+<td><strong>~$15-95/month</strong></td>
+<td><strong>~$90-140/month</strong></td>
+<td>Custom can be cheapest with Free Search + local ingestion</td>
+</tr>
+<tr>
+<td><strong>Total (Production)</strong></td>
+<td><strong>~$250-500/month</strong></td>
+<td><strong>~$300-550/month</strong></td>
+<td>Difference is driven mainly by Search tier and traffic</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Key Insight</strong>: The biggest cost driver is Azure AI Search tier selection. For learning, Basic + B1 keeps managed costs reasonable; at higher throughput, S1 can increase spend but reduces operational complexity.</p>
+</blockquote>
+<h3 id="164-code-comparison-what-you-write-vs-what-azure-does">16.4 Code Comparison — What You Write vs What Azure Does</h3>
+<p><strong>Ingestion — Custom Path (you write ~500 lines):</strong></p>
+<pre><code>Your Code:
+  DocIntelligenceService.cs  → Call DI API, extract text + tables
+  ChunkingService.cs         → Split text into chunks with overlap
+  EmbeddingService.cs        → Call OpenAI for vectors
+  SearchIndexService.cs      → Upload chunks to search index
+  IngestionController.cs     → API endpoint to trigger pipeline
+</code></pre>
+<p><strong>Ingestion — Managed Path (you write 0 lines, configure JSON):</strong></p>
+<pre><code>Azure Configuration:
+  Data Source    → Points to Blob Storage container
+  Skillset       → SplitSkill (chunking) + EmbeddingSkill (vectors)
+  Index          → Field definitions + vector search profile
+  Indexer        → Connects data source → skillset → index, runs on schedule
+</code></pre>
+<p><strong>Query — Custom Path (~300 lines):</strong></p>
+<pre><code>Your Code:
+  EmbeddingService.cs    → Generate query embedding (you call OpenAI)
+  SearchService.cs       → Build search request with embedding vector
+  ChatService.cs         → Send context to gpt-4o-mini (or your chosen chat model)
+  ChatController.cs      → API endpoint
+</code></pre>
+<p><strong>Query — Managed Path (~250 lines):</strong></p>
+<pre><code>Your Code:
+  SearchService.cs     → Build search request with VectorizableTextQuery (Azure handles embedding)
+  ChatService.cs       → Send context to gpt-4o-mini (identical to custom)
+  ChatController.cs    → API endpoint (identical to custom)
+</code></pre>
+<h3 id="165-decision-flowchart">16.5 Decision Flowchart</h3>
+<pre><code>Do you need custom chunking strategies?
+  ├── YES → Custom Code Path
+  └── NO
+      │
+      Is fixed-size chunking (with overlap) acceptable?
+      ├── NO → Custom Code Path
+      └── YES
+          │
+      Do you want zero ingestion code + built-in indexer scheduling?
+      ├── YES → Managed Path ✅ (start with Basic Search, scale to S1 if needed)
+      └── NO → Custom Code Path (you prefer full control)
+</code></pre>
+<blockquote>
+<p><strong>🎯 Interview Answer</strong>: "I've built both custom and managed RAG pipelines. Custom gives full control — I write extraction, chunking, embedding, and indexing code. Managed uses Azure AI Search skillsets and indexers — zero ingestion code, just configuration. I choose based on chunking needs, budget, and team preference: Basic Search is enough for learning, and I scale to S1 only when throughput requires it."</p>
+</blockquote>
+<hr>
+<div class="chapter-break" aria-hidden="true"></div>
+<h2 id="17-migration-guide-custom-to-managed">17. Migration Guide: Custom to Managed</h2>
+<h3 id="171-why-migrate">17.1 Why Migrate?</h3>
+<p>You built the custom path first (learning, control, debugging). Now for production, you want:
+- Automatic document processing (no ingestion code to maintain)
+- Built-in scheduling and change detection
+- Simpler operations (fewer moving parts)</p>
+<h3 id="172-what-changes-during-migration">17.2 What Changes During Migration</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Before (Custom)</th>
+<th>After (Managed)</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Document extraction</td>
+<td><code>DocIntelligenceService.cs</code></td>
+<td>Skillset built-in cracking</td>
+<td>Remove service class</td>
+</tr>
+<tr>
+<td>Chunking</td>
+<td><code>ChunkingService.cs</code></td>
+<td>SplitSkill in skillset</td>
+<td>Remove service class</td>
+</tr>
+<tr>
+<td>Embedding generation</td>
+<td><code>EmbeddingService.cs</code></td>
+<td>EmbeddingSkill in skillset</td>
+<td>Remove service class (ingestion only)</td>
+</tr>
+<tr>
+<td>Index management</td>
+<td><code>SearchIndexService.cs</code></td>
+<td>Indexer manages automatically</td>
+<td>Remove upload code</td>
+</tr>
+<tr>
+<td>Ingestion trigger</td>
+<td><code>IngestionController.cs</code></td>
+<td>Blob → indexer (automatic)</td>
+<td>Remove controller</td>
+</tr>
+<tr>
+<td>Query embedding</td>
+<td><code>EmbeddingService.cs</code></td>
+<td>VectorizableTextQuery</td>
+<td>Switch query approach</td>
+</tr>
+<tr>
+<td>Search service</td>
+<td><code>SearchService.cs</code></td>
+<td>Update to use VectorizableTextQuery</td>
+<td>Modify service</td>
+</tr>
+<tr>
+<td>Chat service</td>
+<td><code>ChatService.cs</code></td>
+<td>No change</td>
+<td>Keep as-is</td>
+</tr>
+<tr>
+<td>Search index</td>
+<td>Your code creates it</td>
+<td>You define it with vectorizer</td>
+<td>Recreate index</td>
+</tr>
+<tr>
+<td>CI/CD</td>
+<td>Single pipeline</td>
+<td>Two pipelines (app + docs)</td>
+<td>Update workflows</td>
+</tr>
+</tbody>
+</table>
+<h3 id="173-step-by-step-migration">17.3 Step-by-Step Migration</h3>
+<p><strong>Step 1: Ensure Azure AI Search tier supports managed pipeline features</strong></p>
+<pre><code class="language-bash"># If you're on Free tier, create a new Basic (learning) or Standard (higher scale) service
+az search service create \
+  --name search-rag-managed \
+  --resource-group $RESOURCE_GROUP \
+  --sku basic \
+  --location centralindia
+</code></pre>
+<p><strong>Step 2: Create Data Source, Skillset, Index, and Indexer</strong>
+Follow Chapter 12 steps exactly — create all four components.</p>
+<p><strong>Step 3: Upload existing documents to blob container</strong></p>
+<pre><code class="language-bash"># Upload all your existing documents
+az storage blob upload-batch \
+  --account-name $STORAGE_NAME \
+  --destination documents \
+  --source ./your-documents-folder \
+  --auth-mode login
+</code></pre>
+<p><strong>Step 4: Run the indexer and verify</strong></p>
+<pre><code class="language-bash">TOKEN=$(az account get-access-token --resource https://search.azure.com --query accessToken -o tsv)
+
+# Trigger indexer
+curl -X POST &quot;${SEARCH_ENDPOINT}/indexers/rag-indexer/run?api-version=2024-07-01&quot; \
+  -H &quot;Authorization: Bearer $TOKEN&quot;
+
+# Check count matches your custom path
+curl &quot;${SEARCH_ENDPOINT}/indexes/rag-index/docs/\$count?api-version=2024-07-01&quot; \
+  -H &quot;Authorization: Bearer $TOKEN&quot;
+</code></pre>
+<p><strong>Step 5: Update your .NET query code</strong></p>
+<pre><code class="language-csharp">// BEFORE (Custom Path) — you generate the embedding yourself
+var embedding = await _embeddingService.GenerateEmbeddingAsync(query);
+var vectorQuery = new VectorizedQuery(embedding)
+{
+    KNearestNeighborsCount = topK,
+    Fields = { &quot;contentVector&quot; }
+};
+
+// AFTER (Managed Path) — Azure generates the embedding via vectorizer
+var vectorQuery = new VectorizableTextQuery(query)
+{
+    KNearestNeighborsCount = topK,
+    Fields = { &quot;text_vector&quot; }
+};
+</code></pre>
+<p><strong>Step 6: Remove ingestion code</strong>
+Delete these files (no longer needed):
+- <code>DocIntelligenceService.cs</code>
+- <code>ChunkingService.cs</code>
+- <code>EmbeddingService.cs</code> (ingestion methods only — keep if shared with query)
+- <code>SearchIndexService.cs</code> (upload methods)
+- <code>IngestionController.cs</code></p>
+<p><strong>Step 7: Update CI/CD</strong>
+Replace single pipeline with two pipelines (Chapter 14.3 and 14.4).</p>
+<h3 id="174-migration-verification-checklist">17.4 Migration Verification Checklist</h3>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>How to Verify</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Documents indexed</td>
+<td>Check index document count</td>
+<td>Same count as custom path</td>
+</tr>
+<tr>
+<td>Search quality</td>
+<td>Run same test queries</td>
+<td>Similar or better results</td>
+</tr>
+<tr>
+<td>Chat answers</td>
+<td>Ask same questions</td>
+<td>Same quality answers with citations</td>
+</tr>
+<tr>
+<td>Ingestion automation</td>
+<td>Upload new doc to blob</td>
+<td>Appears in index within 5 minutes</td>
+</tr>
+<tr>
+<td>Deletion handling</td>
+<td>Delete blob</td>
+<td>Removed from index on next run</td>
+</tr>
+<tr>
+<td>CI/CD</td>
+<td>Push code change</td>
+<td>App deploys, health check passes</td>
+</tr>
+<tr>
+<td>Monitoring</td>
+<td>Check App Insights</td>
+<td>Requests logged, no errors</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>🎯 Interview Answer</strong>: "I migrated from custom to managed by creating a skillset with SplitSkill and EmbeddingSkill, switching from VectorizedQuery to VectorizableTextQuery, and removing all ingestion code. The key platform change was moving to a Search tier that supports managed features (Basic for learning, S1 when higher throughput is needed). I verified by comparing search results and document counts between both paths."</p>
+</blockquote>
+<hr>
+    </article>
+  </main>
+</div>
+
+<button id="top-btn" aria-label="Back to top">&#8593;</button>
+
+<script>
+/* ── Progress bar ────────────────────────── */
+(function(){
+  const bar = document.getElementById('progress');
+  window.addEventListener('scroll', function(){
+    const h = document.documentElement;
+    const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+    bar.style.width = Math.min(pct, 100) + '%';
+  });
+})();
+
+/* ── Back-to-top ─────────────────────────── */
+(function(){
+  const btn = document.getElementById('top-btn');
+  window.addEventListener('scroll', function(){
+    btn.classList.toggle('show', window.scrollY > 400);
+  });
+  btn.addEventListener('click', function(){ window.scrollTo({top:0,behavior:'smooth'}); });
+})();
+
+/* ── Mobile menu ─────────────────────────── */
+(function(){
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('overlay');
+  const btn = document.getElementById('menu-toggle');
+  function toggle(){ sb.classList.toggle('open'); ov.classList.toggle('show'); }
+  btn.addEventListener('click', toggle);
+  ov.addEventListener('click', toggle);
+  sb.addEventListener('click', function(e){
+    if(e.target.tagName === 'A') { sb.classList.remove('open'); ov.classList.remove('show'); }
+  });
+})();
+
+/* ── Scroll-spy (highlight active TOC link) */
+(function(){
+  const links = document.querySelectorAll('.sidebar a[href^="#"]');
+  const ids = Array.from(links).map(a => a.getAttribute('href').slice(1));
+  const targets = ids.map(id => document.getElementById(id)).filter(Boolean);
+  function onScroll(){
+    let active = null;
+    for(let i = targets.length - 1; i >= 0; i--){
+      if(targets[i].getBoundingClientRect().top <= 120){ active = ids[i]; break; }
+    }
+    links.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + active);
+    });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sanjiv Kumar - Resume</title>
+<style>
+  @page { margin: 0.55in 0.65in; size: letter; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Calibri', 'Segoe UI', sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.38;
+    color: #1a1a1a;
+    max-width: 8.5in;
+    margin: 0 auto;
+    padding: 0.55in 0.65in;
+  }
+  h1 { font-size: 22pt; text-align: center; letter-spacing: 1.5px; margin-bottom: 2px; }
+  .subtitle { text-align: center; font-size: 11pt; color: #333; margin-bottom: 3px; }
+  .contact { text-align: center; font-size: 9.5pt; color: #444; margin-bottom: 14px; }
+  .contact a { color: #0563C1; text-decoration: none; }
+  .section-title {
+    font-size: 11pt; font-weight: bold; text-transform: uppercase;
+    border-bottom: 2px solid #000; padding-bottom: 2px; margin: 13px 0 7px 0;
+    letter-spacing: 0.5px;
+  }
+  .summary p { margin-bottom: 6px; text-align: justify; }
+  .summary strong { font-weight: 700; }
+
+  /* Skills table */
+  .skills-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .skills-table td { padding: 2px 6px; vertical-align: top; font-size: 10.5pt; }
+  .skills-table td:first-child { font-weight: 700; width: 120px; white-space: nowrap; }
+
+  /* Experience */
+  .exp-header { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+  .exp-header h3 { font-size: 12pt; font-weight: 700; }
+  .exp-header .dates { font-size: 10.5pt; color: #333; }
+  .exp-role { font-style: italic; font-weight: 600; font-size: 10.5pt; margin: 1px 0; }
+  .exp-client { font-size: 10pt; margin-bottom: 1px; }
+  .exp-tech { font-size: 9.5pt; color: #333; margin-bottom: 4px; }
+  ul { margin-left: 18px; margin-bottom: 5px; }
+  li { margin-bottom: 3px; }
+  .impact { font-style: italic; color: #444; font-size: 10pt; margin: 4px 0; }
+  .project-desc { font-size: 9.5pt; color: #555; margin: 4px 0 8px 0; }
+
+  /* Education */
+  .edu-list, .cert-list { margin-left: 18px; }
+  .edu-list li, .cert-list li { margin-bottom: 2px; }
+
+  .confidential { text-align: center; font-size: 8.5pt; color: #888; margin-top: 16px; }
+  @media print {
+    body { padding: 0; }
+    .confidential { position: fixed; bottom: 10px; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<h1>SANJIV KUMAR</h1>
+<div class="subtitle">Full Stack .NET &amp; Azure Engineer &bull; Agentic RAG / Generative AI</div>
+<div class="contact">
+  Knoxville, Tennessee | +1 (682) 445-9785 | tarangwev@gmail.com |
+  <a href="https://linkedin.com/in/sanjiv-kumar-6066a618">linkedin.com/in/sanjiv-kumar-6066a618</a>
+</div>
+
+<!-- ─── PROFILE SUMMARY ─── -->
+<div class="section-title">Profile Summary</div>
+<div class="summary">
+<p>Full stack engineer with over 14+ years of hands-on experience in enterprise software development, specializing in application architecture and ERP modernization. I enjoy defining technical roadmaps, mentoring development teams, and delivering production-grade solutions across healthcare, government, and insurance domains.</p>
+
+<p>My day-to-day stack revolves around <strong>C#, .NET 8, ASP.NET Core, Angular, React</strong>, and <strong>Node.js</strong> with RESTful API design. On the cloud side, I work extensively with Azure&mdash;Azure Functions, App Service, Azure SQL, Service Bus, Redis, and Azure DevOps. More recently, I have been building <strong>Agentic RAG systems</strong> using Azure OpenAI (GPT-4o, GPT-4o-mini), Azure AI Search, and MCP protocol&mdash;with autonomous tool orchestration, reflection-based self-correction, semantic caching, multi-model routing, and 5-layer PII redaction for enterprise knowledge retrieval.</p>
+
+<p>Comfortable working across OOP, SOLID, event-driven patterns, and design patterns. Experienced with Agile (Scrum, Kanban), CI/CD, DevOps workflows, and test automation using xUnit, Moq, Selenium, and Cucumber JS.</p>
+</div>
+
+<!-- ─── SKILLSET ─── -->
+<div class="section-title">Skillset</div>
+<table class="skills-table">
+<tr>
+  <td>Languages</td>
+  <td>C#, TypeScript, JavaScript</td>
+</tr>
+<tr>
+  <td>Frontend</td>
+  <td>Angular 18, React 19, Next.js, HTML5, CSS3, SASS, jQuery, Micro Frontends, SPA, PWA, Vite</td>
+</tr>
+<tr>
+  <td>Backend</td>
+  <td>.NET 8 REST APIs, ASP.NET Core, Node.js, Entity Framework, Microservices, WCF, Microsoft.Extensions.AI</td>
+</tr>
+<tr>
+  <td>Cloud</td>
+  <td>Azure Functions, App Service, API Management, Azure SQL, Service Bus, Blob Storage, Redis, Application Insights, OpenTelemetry, Azure Monitor, Azure DevOps, Docker, Bicep (IaC), AWS IoT, Lambda Function</td>
+</tr>
+<tr>
+  <td>Agentic RAG / AI</td>
+  <td>Azure OpenAI (GPT-4o, GPT-4o-mini), Azure AI Search (Hybrid: BM25 + HNSW + Semantic Rerank), Vector Embeddings (text-embedding-3-large, text-embedding-3-small), Agentic RAG, ReAct Pattern, Reflection &amp; Self-Correction, Semantic Caching, MCP Protocol (Server + Client), Prompt Engineering (CoT, Few-Shot), Intent Classification, PII Redaction, Guardrails, SSE Streaming, Langfuse, RAGAS</td>
+</tr>
+<tr>
+  <td>Database</td>
+  <td>Microsoft SQL Server, MongoDB, PostgreSQL</td>
+</tr>
+<tr>
+  <td>SQL Reporting</td>
+  <td>Stored Procedures, Cursors, Triggers, Dynamic Queries, SSIS, SSRS</td>
+</tr>
+<tr>
+  <td>Testing</td>
+  <td>xUnit, Moq, Selenium, Cucumber JS, Jest, Jasmine, Karma</td>
+</tr>
+<tr>
+  <td>DevOps / Tools</td>
+  <td>Git, GitLab, TFS, SVN, NPM, NuGet, Visual Studio 2022, VS Code</td>
+</tr>
+<tr>
+  <td>CMS</td>
+  <td>DNN (DotNetNuke)</td>
+</tr>
+</table>
+
+<!-- ─── PROFESSIONAL EXPERIENCES ─── -->
+<div class="section-title">Professional Experiences</div>
+
+<!-- R Systems -->
+<div class="exp-header">
+  <h3>R Systems</h3>
+  <span class="dates">June 2021 &ndash; Present</span>
+</div>
+<div class="exp-role">Technical Lead</div>
+<div class="exp-client"><strong>Client / Project:</strong> Nextech &mdash; IntelleChartPRO (ICP) EHR Platform</div>
+<div class="exp-tech"><strong>Tech:</strong> Angular 18, .NET 8 REST APIs, React 19, Node.js, Microservices, MS SQL Server, Redis, Azure Functions, Azure OpenAI (GPT-4o, GPT-4o-mini), Azure AI Search, MCP, Docker, Bicep</div>
+<ul>
+  <li>Took ownership of the ICP architecture, moving it from a monolith to microservices and micro-frontends so the platform could scale properly and different teams could ship independently.</li>
+  <li>Built responsive Angular and React components for clinical charting workflows, making sure everything met WCAG accessibility standards.</li>
+  <li>Wrote the backend APIs and services in .NET and Node.js that handle charting, scheduling, and billing&mdash;the core of the EHR.</li>
+  <li>Set up the Azure serverless stack (Azure Functions, API Management, Blob Storage) to keep patient data HIPAA-compliant and infrastructure costs low.</li>
+  <li>Designed and built an Agentic RAG pipeline where GPT-4o-mini autonomously picks which tools to call (document search, SQL queries, web search) using ReAct pattern via MCP protocol&mdash;not hardcoded. The agent reasons about the question, calls tools, observes results, and repeats until it has enough data to answer.</li>
+  <li>Implemented complexity-based model routing&mdash;simple queries stay on GPT-4o-mini, complex multi-source queries escalate to GPT-4o. This brought down our LLM costs by roughly 60-70% without quality loss.</li>
+  <li>Built reflection-based self-correction where a separate LLM call scores each answer on grounding, completeness, and citations. If it scores low, the system diagnoses the specific failure and retries with a targeted correction prompt instead of generic "try again."</li>
+  <li>Added 3-layer hybrid retrieval (BM25 keyword + HNSW vector search with text-embedding-3-large + semantic reranking via cross-encoder) for document search. Also implemented tool fallback chains&mdash;if document search returns empty, the agent automatically tries web search.</li>
+  <li>Built semantic caching using vector similarity (cosine &ge; 0.92 with text-embedding-3-small)&mdash;repeat and rephrased questions return cached answers in ~150ms, skipping the full pipeline entirely.</li>
+  <li>Implemented 5-layer PII redaction across the pipeline (user input, tool results, final answer, cache write, memory write) so sensitive data never leaks into LLM calls or shared cache.</li>
+  <li>Set up input/output guardrails with regex fast-path plus semantic embedding similarity to block prompt injection and data leakage.</li>
+  <li>Built real-time answer streaming via SSE&mdash;tokens stream to frontend as they generate. Reflection runs post-stream and flags low-confidence answers with a disclaimer (human-in-the-loop pattern).</li>
+  <li>Integrated Langfuse for end-to-end LLM tracing&mdash;every planning call, tool execution, and generation gets a trace with latency, token estimates, and cost tracking.</li>
+  <li>Worked closely with product owners and QA in Agile Scrum, shipping incremental releases every two weeks.</li>
+  <li>Handled ONC 170.315 certification compliance and supported real-world testing for interoperability and data portability.</li>
+</ul>
+<div class="impact">Impact: Chart load time dropped 40%. Delivered a CURES-certified EHR platform that meets federal regulatory and interoperability standards.</div>
+<div class="project-desc">IntelleChartPRO is Nextech's CURES-certified EHR for specialty practices (Dermatology, Plastic Surgery, Ophthalmology)&mdash;covers clinical workflows, charting, interoperability (C-CDA, APIs), and HIPAA-compliant data exchange.</div>
+
+<!-- Amwell -->
+<div class="exp-role">Software Engineer</div>
+<div class="exp-client"><strong>Client / Project:</strong> Amwell &mdash; American Well Apgar Systems</div>
+<div class="exp-tech"><strong>Tech:</strong> Angular 16, Node.js, ASP.NET REST API, Azure, Microservices, Docker, MS SQL Server, Redux, Socket.io</div>
+<ul>
+  <li>Conceptualized, designed, and developed application user interfaces to elevate the overall user experience.</li>
+  <li>Implemented real-time tracking of class schedules using JavaScript, Node JS (socket.io based on socket technology), and the Express JS framework.</li>
+  <li>Developed powerful Single Page Applications with mobile first, responsive, responsive &amp; adaptive, and dynamic Web Applications using JavaScript, Angular, React, and Node.</li>
+  <li>Integrated AWS IoT services with medical devices to monitor activities and store data in the database using AWS serverless architecture.</li>
+  <li>Took charge of creating documents such as Functional Specifications and System Designs based on Business Requirement documents provided by business analysts. Provided technical and architectural solutions to identify optimal tools and technologies, implementing best practices aligned with modern tech stacks.</li>
+  <li>Utilized Git and GitLab to establish streamlined CI/CD processes, ensuring timely delivery of applications.</li>
+</ul>
+<div class="project-desc">The Apgar system has three software layers driving Amwell cart functionality: Apgar OS (on the hardware), Apgar Codec (OS layer), and Apgar Web (cloud-hosted)&mdash;together they enable the full telehealth workflow.</div>
+
+<!-- CGI -->
+<div class="exp-header">
+  <h3>CGI</h3>
+  <span class="dates">April 2019 &ndash; June 2021</span>
+</div>
+<div class="exp-role">Associate Consultant</div>
+<div class="exp-client"><strong>Project:</strong> Advantage 4x &amp; Advantage 4x Mobile</div>
+<div class="exp-tech"><strong>Tech:</strong> ReactJS 16.x, Angular 10, HTML5, jQuery, CSS3, Node.js, TypeScript, Azure Blob Storage, Microservices, NEST Streaming Core, Docker, Kubernetes, RESTful APIs, PWA, Bootstrap, Material UI, Redux</div>
+<ul>
+  <li>Acted as Technical Architect&mdash;set technical direction, ran code reviews, and enforced consistent standards across the team.</li>
+  <li>Drove migration of the existing ERP platform to a modern UI stack; ran training sessions on frameworks and patterns.</li>
+  <li>Built SPAs, responsive web apps, and REST APIs in React, Angular, and Node.js with automated quality checks.</li>
+  <li>Moved into UI Architect role; designed and built the mobile-first Advantage Mobile PWA from the ground up.</li>
+  <li>Architected BI solutions including Sofia and Adv Assistant for the Advantage platform.</li>
+</ul>
+<div class="project-desc">Advantage 4x is CGI's ERP product covering Fixed Assets, Performance Budgeting, HR, General &amp; Cost Accounting, AP, and AR. Deployed across government clients in multiple states.</div>
+
+<!-- Mphasis -->
+<div class="exp-header">
+  <h3>Mphasis Technology Ltd</h3>
+  <span class="dates">November 2016 &ndash; June 2019</span>
+</div>
+<div class="exp-role">Module Lead</div>
+<div class="exp-client"><strong>Project / Client:</strong> CCS</div>
+<div class="exp-tech"><strong>Tech:</strong> Angular 4/2, HTML5, CSS3, SCSS, Jest, Jasmine, Karma, Redux, RxJS, SASS</div>
+<ul>
+  <li>Owned the full application lifecycle&mdash;from design through development, testing, and deployment.</li>
+  <li>Built dynamic UI features using React JS components with Flux architecture.</li>
+  <li>Handled API and web service integration using AJAX, JSON, and XML.</li>
+  <li>Developed RESTful web services and JSON-based data contracts for client-server communication.</li>
+  <li>Tracked defects and coordinated fixes through JIRA, which helped keep the team aligned across functions.</li>
+</ul>
+<div class="project-desc">An insurance claim-handling platform that brings together policy creation, fraud detection, and payment processing for validated claims.</div>
+
+<!-- Capgemini -->
+<div class="exp-header">
+  <h3>Capgemini India Ltd</h3>
+  <span class="dates">March 2015 &ndash; September 2016</span>
+</div>
+<div class="exp-role">Senior Software Engineer</div>
+<div class="exp-client"><strong>Client:</strong> AON GATE</div>
+<div class="exp-tech"><strong>Tech:</strong> AngularJS, React, Next.js, HTML5, CSS3, MVC .NET, ASP.NET, Bootstrap, C#, Web Services, WCF, Entity Framework 4.0, SQL Server 2008</div>
+<ul>
+  <li>Designed and built UI screens matching specs and client branding; developed responsive pages with HTML, CSS, JS, jQuery, and AJAX.</li>
+  <li>Created custom web forms with JavaScript validation and performance tuning; reworked GUI and navigation for better UX.</li>
+  <li>Turned wireframes into functional, responsive designs aligned with actual user needs.</li>
+</ul>
+<div class="project-desc">A global assessment platform where candidates take multilingual assessments on any device, get instant results, and hiring managers see predictive dashboards for decision-making.</div>
+
+<!-- Steria -->
+<div class="exp-header">
+  <h3>Steria India Ltd</h3>
+  <span class="dates">December 2012 &ndash; November 2015</span>
+</div>
+<div class="exp-role">Software Engineer</div>
+<div class="exp-client"><strong>Client:</strong> eMar (Electronic Medication Administration Records)</div>
+<div class="exp-tech"><strong>Tech:</strong> Angular, DNN 6.0, C#, MVC 4.0, ASP.NET, AngularJS, SQL Server 2008, SSIS, SSRS, jQuery</div>
+<ul>
+  <li>Wrote cross-browser CSS and JavaScript; handled full SDLC phases and version control via TFS/CVS.</li>
+  <li>Built API integrations (AJAX, JSON, XML) and wrote complex SQL queries for reporting.</li>
+  <li>Delivered front-end code with JavaScript, Bootstrap, jQuery, and HTML&mdash;with solid error handling baked in.</li>
+</ul>
+<div class="project-desc">A UK healthcare web application with Admin, Care Home, and Store portals for managing patient data and medication workflows, ensuring secure drug sign-off and streamlined care-home operations.</div>
+
+<!-- ─── EDUCATION ─── -->
+<div class="section-title">Education</div>
+<ul class="edu-list">
+  <li>Master of Computer Applications (MCA)</li>
+  <li>Punjab Technical University, 2012</li>
+</ul>
+
+<!-- ─── CERTIFICATIONS ─── -->
+<div class="section-title">Certifications</div>
+<ul class="cert-list">
+  <li>Developing ASP.NET MVC Web Applications&mdash;Microsoft Certified</li>
+  <li>Microsoft Certified Technology Specialist (MCTS)&mdash;.NET Framework 3.5, ASP.NET</li>
+</ul>
+
+<div class="confidential">Confidential</div>
+
+</body>
+</html>

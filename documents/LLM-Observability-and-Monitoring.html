@@ -1,0 +1,1181 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LLM Observability &amp; Monitoring - Agentic RAG Complete Guide</title>
+  <style>
+:root{--sidebar-w:300px;--bg:#f0f2f5;--panel:#1b1f3b;--panel-hover:rgba(255,255,255,.07);--panel-active:rgba(99,140,255,.22);--text:#eaedf6;--muted:#9aa3c4;--accent:#638cff;--content-bg:#ffffff;--content-text:#1e2330;--code-bg:#f6f8fc;--border:#d6dce8;--heading-color:#1a2744;--link:#3e6fd9;--table-stripe:#f9fafd;--callout-bg:#eef4ff;--callout-border:#a0bfff;--interview-bg:#fff8e6;--interview-border:#ffc94d;--warn-bg:#fff3e0;--warn-border:#ff9800;--success-bg:#e8f5e9;--success-border:#4caf50;--danger-bg:#fde8e8;--danger-border:#e53935;--radius:10px}
+*,*::before,*::after{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--content-text);line-height:1.72;font-size:16px}
+#progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);width:0%;z-index:999;transition:width .15s}
+.layout{display:grid;grid-template-columns:var(--sidebar-w) 1fr;min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;overflow-x:hidden;background:var(--panel);padding:0;border-right:1px solid rgba(255,255,255,.06);scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+.sidebar::-webkit-scrollbar{width:5px}.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:9px}
+.sidebar-header{padding:1.25rem 1.1rem .6rem;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:.5rem}
+.sidebar-header h2{margin:0;font-size:.82rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.sidebar-header .book-title{margin:.35rem 0 0;font-size:1.05rem;color:#fff;font-weight:700}
+.sidebar ul{list-style:none;margin:0;padding:0}.sidebar>.toc>ul{padding:0 .55rem .8rem}.sidebar li{margin:1px 0}
+.sidebar a{color:var(--text);text-decoration:none;display:block;padding:.32rem .65rem;border-radius:6px;font-size:.88rem;transition:background .15s,color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar a:hover{background:var(--panel-hover);color:#fff}.sidebar a.active{background:var(--panel-active);color:#fff;font-weight:600}
+.sidebar ul ul{padding-left:.7rem;margin-left:.45rem;border-left:1px solid rgba(255,255,255,.1)}
+.sidebar ul ul a{font-size:.82rem;color:var(--muted);padding:.22rem .55rem}.sidebar ul ul a:hover,.sidebar ul ul a.active{color:#fff}
+.content-wrap{padding:2.5rem 2rem;overflow-y:auto}
+.content{max-width:960px;margin:0 auto;background:var(--content-bg);border-radius:var(--radius);padding:2.8rem 3rem 3rem;box-shadow:0 1px 4px rgba(0,0,0,.06),0 12px 40px rgba(0,0,0,.07)}
+h1,h2,h3,h4,h5,h6{color:var(--heading-color);scroll-margin-top:1.4rem;line-height:1.3}
+h1{font-size:2.1rem;margin:0 0 .6rem;letter-spacing:-.02em}h2{font-size:1.55rem;margin:2.8rem 0 .7rem;padding-bottom:.45rem;border-bottom:2px solid var(--accent)}
+h3{font-size:1.2rem;margin:2rem 0 .5rem}h4{font-size:1.05rem;margin:1.4rem 0 .4rem}p{margin:.6rem 0}a{color:var(--link)}strong{font-weight:650}
+hr{border:none;border-top:1px solid var(--border);margin:2rem 0}ul,ol{padding-left:1.6rem}li{margin:.25rem 0}li>ul,li>ol{margin-top:.15rem}
+code{font-family:'Cascadia Code',Consolas,'Courier New',monospace;font-size:.88em;background:var(--code-bg);padding:.12rem .35rem;border-radius:5px;border:1px solid #e9ecf5}
+pre{background:#1e2340;color:#d4d8f0;padding:1.1rem 1.2rem;border-radius:var(--radius);overflow-x:auto;font-size:.875rem;line-height:1.55;margin:1rem 0;border:1px solid #2a2f52}
+pre code{background:transparent;border:none;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:1.2rem 0;font-size:.92rem;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)}
+thead{background:#f2f4fb}th{text-align:left;padding:.65rem .75rem;font-weight:650;color:var(--heading-color);border-bottom:2px solid var(--border)}
+td{padding:.55rem .75rem;border-bottom:1px solid #eef0f7;vertical-align:top}tbody tr:nth-child(even){background:var(--table-stripe)}tbody tr:hover{background:#eef2fd}
+blockquote{margin:1.2rem 0;padding:.85rem 1.1rem;border-left:4px solid var(--callout-border);background:var(--callout-bg);border-radius:0 var(--radius) var(--radius) 0;font-size:.95rem}blockquote p{margin:.3rem 0}
+.callout-interview{margin:1.4rem 0;padding:1rem 1.2rem;border-left:4px solid var(--interview-border);background:var(--interview-bg);border-radius:0 var(--radius) var(--radius) 0}
+.callout-interview .label{font-size:.75rem;font-weight:700;color:#b07d00;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.35rem}
+.callout-warn{margin:1.2rem 0;padding:.85rem 1.1rem;border-left:4px solid var(--warn-border);background:var(--warn-bg);border-radius:0 var(--radius) var(--radius) 0;font-size:.93rem}
+.callout-success{margin:1.2rem 0;padding:.85rem 1.1rem;border-left:4px solid var(--success-border);background:var(--success-bg);border-radius:0 var(--radius) var(--radius) 0;font-size:.93rem}
+.callout-danger{margin:1.2rem 0;padding:.85rem 1.1rem;border-left:4px solid var(--danger-border);background:var(--danger-bg);border-radius:0 var(--radius) var(--radius) 0;font-size:.93rem}
+.pipeline{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:1.4rem 0;padding:1.2rem;background:#f7f9fd;border:1px solid var(--border);border-radius:var(--radius)}
+.pill{background:var(--accent);color:#fff;border-radius:20px;padding:.3rem .85rem;font-size:.82rem;font-weight:600;white-space:nowrap}
+.pill.cache{background:#22a06b}.pill.gate{background:#e2682a}.pill.llm{background:#7b5ea7}.pill.reflect{background:#c0392b}
+.pill.emit{background:#2980b9;font-size:.75rem;padding:.2rem .65rem;border-radius:12px;margin-left:.2rem}
+.arrow{color:#9aa3c4;font-size:1.1rem}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.9rem;margin:1.4rem 0}
+.metric-card{background:#f7f9fd;border:1px solid var(--border);border-radius:var(--radius);padding:.85rem 1rem}
+.metric-card .name{font-size:.78rem;color:#5a6480;font-weight:600;font-family:'Cascadia Code',Consolas,monospace;margin-bottom:.3rem}
+.metric-card .type{display:inline-block;font-size:.7rem;background:#dde3f8;color:#3e5099;border-radius:10px;padding:.1rem .45rem;margin-bottom:.4rem;font-weight:600}
+.metric-card .desc{font-size:.82rem;color:var(--content-text);line-height:1.4}
+.timeline{position:relative;margin:1.5rem 0;padding-left:1.8rem}
+.timeline::before{content:'';position:absolute;left:.5rem;top:0;bottom:0;width:2px;background:var(--border)}
+.tl-step{position:relative;margin-bottom:1rem}
+.tl-step::before{content:attr(data-n);position:absolute;left:-1.8rem;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.7rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+.tl-step.ok::before{background:#22a06b}.tl-step.warn::before{background:#e2682a}.tl-step.fail::before{background:#c0392b}
+.tl-step h4{margin:0 0 .2rem;font-size:.95rem;color:var(--heading-color)}.tl-step .ms{font-size:.78rem;color:#9aa3c4;margin-left:.5rem}
+.tl-step p{margin:0;font-size:.88rem}
+.ba-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.2rem 0}
+.ba-box{border-radius:var(--radius);padding:1rem 1.1rem}
+.ba-box.before{background:var(--danger-bg);border:1px solid var(--danger-border)}.ba-box.after{background:var(--success-bg);border:1px solid var(--success-border)}
+.ba-box h4{margin:0 0 .6rem;font-size:.88rem;text-transform:uppercase;letter-spacing:.06em}.ba-box.before h4{color:#c0392b}.ba-box.after h4{color:#1e7e34}
+.ba-box ul{margin:0;padding-left:1.2rem}.ba-box li{font-size:.88rem;margin:.2rem 0}
+.cheat-section{background:#f7f9fd;border:1px solid var(--border);border-radius:var(--radius);padding:1.2rem 1.4rem;margin:1.2rem 0}
+.cheat-section h4{margin:0 0 .7rem;font-size:.95rem;color:var(--accent)}.cheat-section ul{margin:0;padding-left:1.2rem}.cheat-section li{font-size:.87rem;margin:.25rem 0}
+.chapter-break{height:0;margin:3rem 0 .5rem;border:none;border-top:3px dashed #e0e4ef}
+#top-btn{position:fixed;bottom:2rem;right:2rem;width:44px;height:44px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:1.3rem;cursor:pointer;box-shadow:0 4px 14px rgba(99,140,255,.4);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;display:flex;align-items:center;justify-content:center;z-index:90}
+#top-btn.show{opacity:1;pointer-events:auto}#top-btn:hover{transform:translateY(-3px)}
+#menu-toggle{display:none;position:fixed;top:.7rem;left:.7rem;z-index:200;width:40px;height:40px;border-radius:8px;border:none;background:var(--panel);color:#fff;font-size:1.4rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}.sidebar{position:fixed;left:-320px;top:0;width:300px;height:100vh;z-index:150;transition:left .3s ease}.sidebar.open{left:0}.overlay{display:none;position:fixed;inset:0;z-index:140;background:rgba(0,0,0,.45)}.overlay.show{display:block}#menu-toggle{display:flex;align-items:center;justify-content:center}.content{padding:1.8rem 1.2rem}.ba-grid{grid-template-columns:1fr}.metric-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.metric-grid{grid-template-columns:1fr}.pipeline{flex-direction:column;align-items:flex-start}}
+  </style>
+</head>
+<body>
+<div id="progress"></div>
+<button id="menu-toggle" aria-label="Open menu">&#9776;</button>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h2>Agentic RAG Series</h2>
+    <div class="book-title">LLM Observability &amp; Monitoring</div>
+  </div>
+  <div class="toc"><ul>
+    <li><a href="#intro">1. What &amp; Why (Plain English)</a></li>
+    <li><a href="#difference">2. Monitoring vs Observability</a></li>
+    <li><a href="#pillars">3. The Five Pillars</a>
+      <ul>
+        <li><a href="#p-metrics">Metrics</a></li>
+        <li><a href="#p-traces">Traces</a></li>
+        <li><a href="#p-logs">Structured Logs</a></li>
+        <li><a href="#p-eval">Evaluation</a></li>
+        <li><a href="#p-feedback">Human Feedback</a></li>
+      </ul>
+    </li>
+    <li><a href="#metrics-impl">4. Metrics: Real Implementation</a>
+      <ul>
+        <li><a href="#metrics-class">AgenticRagMetrics.cs</a></li>
+        <li><a href="#otel-wire">Wiring OpenTelemetry</a></li>
+        <li><a href="#emit-points">Emission Points in Code</a></li>
+      </ul>
+    </li>
+    <li><a href="#eval-impl">5. Evaluation: Real Implementation</a>
+      <ul>
+        <li><a href="#golden-set">Golden Test Set</a></li>
+        <li><a href="#ragas">RAGAS Metrics</a></li>
+        <li><a href="#confusion">Intent Confusion Matrix</a></li>
+        <li><a href="#reflection">Self-Reflection Scoring</a></li>
+      </ul>
+    </li>
+    <li><a href="#feedback-impl">6. Feedback Loop</a></li>
+    <li><a href="#scenario-happy">7. Scenario: Happy Path</a></li>
+    <li><a href="#scenario-retry">8. Scenario: Tool Failure + Recovery</a></li>
+    <li><a href="#scenario-cache">9. Scenario: Semantic Cache Hit</a></li>
+    <li><a href="#incident">10. Incident: Silent Quality Degradation</a></li>
+    <li><a href="#before-after">11. Before vs After</a></li>
+    <li><a href="#kql">12. KQL Dashboard Queries</a></li>
+    <li><a href="#alerts">13. Alert Rules</a></li>
+    <li><a href="#langfuse">14. Langfuse: Agent-Level LLM Tracing</a>
+      <ul>
+        <li><a href="#langfuse-why">Why Langfuse + Azure Monitor</a></li>
+        <li><a href="#langfuse-hierarchy">Trace → Span → Generation</a></li>
+        <li><a href="#langfuse-service">LangfuseTracingService.cs</a></li>
+        <li><a href="#langfuse-instrument">Instrumentation Points</a></li>
+        <li><a href="#langfuse-pipeline">Full Pipeline Trace</a></li>
+        <li><a href="#langfuse-config">Configuration</a></li>
+      </ul>
+    </li>
+    <li><a href="#cheatsheet">15. Interview Cheatsheet</a></li>
+  </ul></div>
+</nav>
+
+<main class="content-wrap">
+<article class="content">
+<h1>LLM Observability &amp; Monitoring</h1>
+<p style="color:#5a6480;font-size:1rem;margin:.2rem 0 1.8rem">Agentic RAG Complete Guide &mdash; Chapter: Observability</p>
+
+<hr id="intro">
+<h2 id="intro">1. What &amp; Why (Plain English)</h2>
+<p>Your RAG pipeline compiles, the tests pass, and queries return JSON. Yet three weeks after launch a support ticket arrives: <em>"The answers have been wrong for days."</em> There is no stack trace. No 500 error. No red alert. The system is <strong>silently failing</strong>.</p>
+<p>This is the defining challenge of LLM systems. Traditional software fails loudly&mdash;a null-reference exception, a network timeout, an assertion violation. LLMs fail quietly. A prompt slightly out of distribution starts producing hallucinations. A vector index silently drifts as new documents are ingested. A reflection loop stops firing because the scoring threshold was raised too high in a late-night config change. Every one of these looks like a healthy HTTP 200 from the outside.</p>
+<div class="callout-warn"><strong>The core problem:</strong> LLM quality is not binary. It degrades on a spectrum&mdash;from great, to plausible-but-wrong, to confidently incorrect. Standard SRE tooling monitors the binary (up/down, fast/slow). You need a second layer that monitors the spectrum.</div>
+<h3>Alarm system vs. detective system</h3>
+<p>A concrete way to hold this distinction in your head:</p>
+<table>
+  <thead><tr><th>Alarm system</th><th>Detective system</th></tr></thead>
+  <tbody>
+    <tr><td>Fires when something is <em>definitely</em> broken</td><td>Accumulates evidence that something <em>might</em> be degrading</td></tr>
+    <tr><td>Latency &gt; 5 s &rarr; page on-call</td><td>Reflection score drifting from 0.85 to 0.71 over 48 hours</td></tr>
+    <tr><td>CPU &gt; 90 % &rarr; autoscale</td><td>Cache hit rate dropping from 42 % to 18 % this week</td></tr>
+    <tr><td>HTTP 500 rate &gt; 1 % &rarr; rollback</td><td>Feedback thumbs-down rate crossing 15 % on DataRetrieval intent</td></tr>
+    <tr><td>Built by your infrastructure team</td><td>Built by you, the ML/backend engineer</td></tr>
+  </tbody>
+</table>
+<p>Monitoring gives you the alarm system. Observability gives you the detective system. You need both.</p>
+<blockquote><p><strong>One-liner to remember:</strong> Monitoring tells you <em>that</em> it is broken. Observability tells you <em>why</em>, <em>when it started</em>, and <em>which users were affected</em>.</p></blockquote>
+
+<hr class="chapter-break">
+<h2 id="difference">2. Monitoring vs Observability</h2>
+<table>
+  <thead><tr><th>Dimension</th><th>Traditional Monitoring</th><th>LLM Observability</th></tr></thead>
+  <tbody>
+    <tr><td><strong>What you measure</strong></td><td>CPU, RAM, latency, error rates</td><td>Answer quality, faithfulness, routing accuracy, hallucination rate</td></tr>
+    <tr><td><strong>Signal type</strong></td><td>Binary (up/down) or scalar (ms, %)</td><td>Continuous quality spectrum (0.0&ndash;1.0 RAGAS scores)</td></tr>
+    <tr><td><strong>Failure mode detected</strong></td><td>Crashes, timeouts, OOM</td><td>Silent quality drift, intent misclassification, cache staleness</td></tr>
+    <tr><td><strong>Typical tooling</strong></td><td>Prometheus, Datadog, CloudWatch</td><td>Azure Monitor + custom meters, RAGAS, A/B eval pipelines</td></tr>
+    <tr><td><strong>Alert threshold</strong></td><td>Fixed (latency &gt; 2 s)</td><td>Statistical (rolling avg quality &lt; threshold)</td></tr>
+    <tr><td><strong>Who writes alerts</strong></td><td>SRE / platform team</td><td>ML engineer + product team define quality SLOs</td></tr>
+  </tbody>
+</table>
+
+<hr class="chapter-break">
+<h2 id="pillars">3. The Five Pillars</h2>
+<p>LLM observability rests on five pillars. Each answers a different question.</p>
+
+<h3 id="p-metrics">Pillar 1: Metrics</h3>
+<p><em>Question: How is the system behaving right now, in aggregate?</em></p>
+<p>Metrics are numeric time-series measurements. In our implementation they are emitted via <code>System.Diagnostics.Metrics</code> and exported to Azure Monitor via OpenTelemetry. They power dashboards and fire alerts. The key insight: you need <strong>LLM-specific metrics</strong>&mdash;cache hit rate, reflection retry count, intent routing split&mdash;not just the generic HTTP metrics that come for free.</p>
+<p><strong>Our meter:</strong> <code>"AgenticRAG"</code> &ndash; 15 custom instruments covering every stage of the pipeline.</p>
+
+<h3 id="p-traces">Pillar 2: Distributed Traces</h3>
+<p><em>Question: What happened inside a single request, step by step?</em></p>
+<p>A trace is a directed acyclic graph of spans. Each span records: start time, duration, parent span ID, and arbitrary key-value attributes. For a RAG pipeline a full trace looks like: <code>HTTP POST /api/agent/ask</code> &rarr; <code>SemanticCache.TryGet</code> &rarr; <code>IntentClassifier</code> &rarr; <code>QueryPlanner</code> &rarr; <code>VectorSearch</code> &rarr; <code>SQL.Execute</code> &rarr; <code>LLM.Generate</code> &rarr; <code>Reflection.Evaluate</code>. When a user says "the answer was wrong at 14:27", you pull the trace for that session and read the exact context that was passed to the LLM, including every retrieved document chunk.</p>
+
+<h3 id="p-logs">Pillar 3: Structured Logs</h3>
+<p><em>Question: What was the exact context and content at each decision point?</em></p>
+<p>Structured logs are JSON-encoded log lines with consistent field names. Unlike free-text logs, structured logs are queryable. Every log line in our pipeline includes <code>correlationId</code>, <code>intent</code>, <code>sessionId</code>, <code>pipelineStep</code>. This means a KQL query like <code>traces | where customDimensions.pipelineStep == "IntentClassified" and customDimensions.intent == "DataRetrieval"</code> instantly returns every intent classification decision in the last hour.</p>
+
+<h3 id="p-eval">Pillar 4: Automated Evaluation</h3>
+<p><em>Question: Is the quality of answers actually good enough?</em></p>
+<p>Automated evaluation runs a golden test set through the live pipeline on a schedule (nightly CI, or triggered by deployment). It produces RAGAS scores (faithfulness, answer relevancy, context precision, context recall), an intent confusion matrix, and latency/cost reports. These scores are trended over time. A sudden drop in faithfulness after a prompt change triggers a rollback.</p>
+
+<h3 id="p-feedback">Pillar 5: Human Feedback</h3>
+<p><em>Question: Are real users satisfied with real answers?</em></p>
+<p>Human feedback is the ground truth. Every evaluation metric is a proxy&mdash;human thumbs-up/down is what you actually care about. We expose a <code>POST /api/agent/feedback</code> endpoint that records positive/negative signals against a session ID. These are tracked as <code>FeedbackPositive</code> and <code>FeedbackNegative</code> counters in Azure Monitor, enabling dashboard charts of "user satisfaction over time" that you can correlate with reflection scores and cost.</p>
+
+<hr class="chapter-break">
+<h2 id="metrics-impl">4. Metrics: Real Implementation</h2>
+<h3 id="metrics-class">4.1 AgenticRagMetrics.cs &mdash; the central registry</h3>
+<p>All 15 custom metrics live in one static class under <code>AgenticRAG.Core.Observability</code>. This makes them importable anywhere in the pipeline with a single <code>using</code> statement.</p>
+
+<pre><code>// src/AgenticRAG.Core/Observability/AgenticRagMetrics.cs
+using System.Diagnostics.Metrics;
+
+namespace AgenticRAG.Core.Observability;
+
+/// &lt;summary&gt;
+/// Central registry for all custom OpenTelemetry metrics.
+/// The Meter name "AgenticRAG" must match the AddMeter() call in Program.cs.
+/// &lt;/summary&gt;
+public static class AgenticRagMetrics
+{
+    // One Meter per logical service. Version helps dashboards distinguish
+    // metric schema changes over deployments.
+    public static readonly Meter Meter = new("AgenticRAG", "1.0.0");
+
+    // ----- Cache -----
+    // Counter: how many requests were served from the semantic cache
+    public static readonly Counter&lt;long&gt; CacheHits =
+        Meter.CreateCounter&lt;long&gt;("rag.cache.hits",
+            description: "Requests served from semantic cache");
+
+    // Counter: how many requests missed the cache and went to the full pipeline
+    public static readonly Counter&lt;long&gt; CacheMisses =
+        Meter.CreateCounter&lt;long&gt;("rag.cache.misses",
+            description: "Requests that bypassed or missed semantic cache");
+
+    // ----- Routing -----
+    public static readonly Counter&lt;long&gt; RoutedSimple =
+        Meter.CreateCounter&lt;long&gt;("rag.route.simple",
+            description: "Requests routed to simple (direct) path");
+    public static readonly Counter&lt;long&gt; RoutedComplex =
+        Meter.CreateCounter&lt;long&gt;("rag.route.complex",
+            description: "Requests routed to complex (multi-tool) path");
+
+    // ----- Quality -----
+    // Histogram: actual reflection scores per response (0.0-1.0)
+    public static readonly Histogram&lt;double&gt; ReflectionScore =
+        Meter.CreateHistogram&lt;double&gt;("rag.reflection.score",
+            unit: "score",
+            description: "Self-assessed quality score (0-1) from ReflectionService");
+
+    // Counter: how many times reflection triggered a regeneration retry
+    public static readonly Counter&lt;long&gt; ReflectionRetries =
+        Meter.CreateCounter&lt;long&gt;("rag.reflection.retries",
+            description: "Number of regeneration retries triggered by reflection");
+
+    // ----- Latency -----
+    // Histograms give us P50/P95/P99 in Azure Monitor. Counters do not.
+    public static readonly Histogram&lt;double&gt; PipelineLatencyMs =
+        Meter.CreateHistogram&lt;double&gt;("rag.pipeline.latency_ms",
+            unit: "ms",
+            description: "End-to-end pipeline latency in milliseconds");
+    public static readonly Histogram&lt;double&gt; PlanningLatencyMs =
+        Meter.CreateHistogram&lt;double&gt;("rag.planning.latency_ms",
+            unit: "ms",
+            description: "Query planning step latency");
+    public static readonly Histogram&lt;double&gt; GenerationLatencyMs =
+        Meter.CreateHistogram&lt;double&gt;("rag.generation.latency_ms",
+            unit: "ms",
+            description: "LLM generation step latency");
+
+    // ----- Tools -----
+    public static readonly Counter&lt;long&gt; ToolCalls =
+        Meter.CreateCounter&lt;long&gt;("rag.tool.calls",
+            description: "Total tool invocations across all steps");
+    public static readonly Counter&lt;long&gt; ToolErrors =
+        Meter.CreateCounter&lt;long&gt;("rag.tool.errors",
+            description: "Tool invocations that returned an error");
+    public static readonly Counter&lt;long&gt; ToolRecoveries =
+        Meter.CreateCounter&lt;long&gt;("rag.tool.recoveries",
+            description: "Tool errors that were successfully recovered");
+
+    // ----- Cost -----
+    // Record token-estimated cost per request so you can trend spend
+    public static readonly Histogram&lt;double&gt; EstimatedCostUsd =
+        Meter.CreateHistogram&lt;double&gt;("rag.cost.estimated_usd",
+            unit: "USD",
+            description: "Estimated LLM token cost in USD per request");
+
+    // ----- Intent / PII -----
+    public static readonly Counter&lt;long&gt; IntentClassified =
+        Meter.CreateCounter&lt;long&gt;("rag.intent.classified",
+            description: "Intent classifications by type (use intent tag)");
+    public static readonly Counter&lt;long&gt; PiiRedactions =
+        Meter.CreateCounter&lt;long&gt;("rag.privacy.pii_redactions",
+            description: "Number of PII items redacted from queries");
+
+    // ----- User Feedback -----
+    public static readonly Counter&lt;long&gt; FeedbackPositive =
+        Meter.CreateCounter&lt;long&gt;("rag.feedback.positive",
+            description: "User thumbs-up feedback signals");
+    public static readonly Counter&lt;long&gt; FeedbackNegative =
+        Meter.CreateCounter&lt;long&gt;("rag.feedback.negative",
+            description: "User thumbs-down feedback signals");
+
+    // ----- Ambiguity -----
+    public static readonly Counter&lt;long&gt; ClarificationTriggered =
+        Meter.CreateCounter&lt;long&gt;("rag.ambiguity.clarification_triggered",
+            description: "Requests where system asked for clarification");
+}</code></pre>
+
+<div class="metric-grid">
+  <div class="metric-card"><div class="name">rag.cache.hits</div><div class="type">Counter</div><div class="desc">Requests served from semantic cache. Used to compute hit rate KPI.</div></div>
+  <div class="metric-card"><div class="name">rag.cache.misses</div><div class="type">Counter</div><div class="desc">Requests that required a full pipeline run.</div></div>
+  <div class="metric-card"><div class="name">rag.route.simple / complex</div><div class="type">Counter</div><div class="desc">Routing split between direct and multi-tool paths.</div></div>
+  <div class="metric-card"><div class="name">rag.reflection.score</div><div class="type">Histogram</div><div class="desc">Per-response quality score 0&ndash;1. P50/P95 queryable in KQL.</div></div>
+  <div class="metric-card"><div class="name">rag.reflection.retries</div><div class="type">Counter</div><div class="desc">Regeneration retries triggered by low reflection score.</div></div>
+  <div class="metric-card"><div class="name">rag.pipeline.latency_ms</div><div class="type">Histogram</div><div class="desc">End-to-end latency. Drives P95 SLO alert.</div></div>
+  <div class="metric-card"><div class="name">rag.planning.latency_ms</div><div class="type">Histogram</div><div class="desc">Query planning latency. Isolates planner slowdowns.</div></div>
+  <div class="metric-card"><div class="name">rag.generation.latency_ms</div><div class="type">Histogram</div><div class="desc">LLM generation latency. Isolates model API slowdowns.</div></div>
+  <div class="metric-card"><div class="name">rag.tool.calls / errors / recoveries</div><div class="type">Counter</div><div class="desc">Tool health: total, errors, and recovered errors.</div></div>
+  <div class="metric-card"><div class="name">rag.cost.estimated_usd</div><div class="type">Histogram</div><div class="desc">Per-request USD cost estimate from token counts.</div></div>
+  <div class="metric-card"><div class="name">rag.intent.classified</div><div class="type">Counter</div><div class="desc">Tag dimension carries intent name for dimension-filtered charts.</div></div>
+  <div class="metric-card"><div class="name">rag.feedback.positive / negative</div><div class="type">Counter</div><div class="desc">Real user satisfaction signals from the feedback endpoint.</div></div>
+</div>
+<h3 id="otel-wire">4.2 Wiring OpenTelemetry in Program.cs</h3>
+<p>The <code>AgenticRagMetrics</code> class creates instruments, but nothing flows to Azure Monitor until OpenTelemetry is configured. In <code>Program.cs</code> we add two lines after all other service registrations:</p>
+
+<pre><code>// src/AgenticRAG.Api/Program.cs
+// Add after all other builder.Services.Add* calls
+
+// Step 6B: Observability &mdash; wire OpenTelemetry to Azure Monitor
+// UseAzureMonitor() reads APPLICATIONINSIGHTS_CONNECTION_STRING from config.
+// AddMeter("AgenticRAG") subscribes to our custom Meter so all 15 instruments
+// are exported automatically as custom metrics in Azure Monitor.
+builder.Services
+    .AddOpenTelemetry()
+    .UseAzureMonitor()                     // traces + logs + metrics to App Insights
+    .WithMetrics(metrics =&gt;
+        metrics.AddMeter("AgenticRAG")     // subscribe to our custom Meter
+    );</code></pre>
+
+<blockquote><p><strong>Why static class with a static Meter?</strong> The <code>Meter</code> constructor is cheap and idempotent within a process. A static class means any service in any project can call <code>AgenticRagMetrics.CacheHits.Add(1)</code> without constructor injection. All 15 instruments share one Meter instance, which is what OpenTelemetry requires for correct collection.</p></blockquote>
+
+<h3 id="emit-points">4.3 Emission Points in the Pipeline</h3>
+<p>Below is an annotated excerpt from <code>AgentOrchestrator.cs</code> showing exactly where each metric fires:</p>
+
+<div class="pipeline">
+  <span class="pill cache">Cache Check</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill gate">Ambiguity Gate</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill">Intent&#8194;Classify</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill">Plan</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill">Route</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill llm">Generate</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill reflect">Reflect</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill">Bundle</span>
+</div>
+
+<pre><code>// AgentOrchestrator.cs &mdash; annotated emission points
+
+// START: pipeline stopwatch
+var pipelineStopwatch = Stopwatch.StartNew();
+
+// Step 1: Semantic cache check
+var cached = await _semanticCache.TryGetCachedAnswerAsync(query, sessionId);
+if (cached is not null)
+{
+    AgenticRagMetrics.CacheHits.Add(1);
+    AgenticRagMetrics.PipelineLatencyMs.Record(pipelineStopwatch.Elapsed.TotalMilliseconds);
+    return BuildCacheBundleResponse(cached);
+}
+AgenticRagMetrics.CacheMisses.Add(1);   // full pipeline needed
+
+// Step 2: Ambiguity check
+var ambiguityResult = await _ambiguityDetection.DetectAmbiguityAsync(query, history);
+if (ambiguityResult.IsAmbiguous)
+{
+    AgenticRagMetrics.ClarificationTriggered.Add(1);
+    return BuildClarificationResponse(ambiguityResult);
+}
+
+// Step 3: Intent classification
+var intent = await _intentClassifier.ClassifyAsync(query, history);
+// Tag dimension lets Azure Monitor split the counter by intent name
+AgenticRagMetrics.IntentClassified.Add(1,
+    new KeyValuePair&lt;string, object?&gt;("intent", intent.PrimaryIntent));
+
+// Step 4: Query planning
+var planningStopwatch = Stopwatch.StartNew();
+var plan = await _queryPlanner.PlanAsync(query, intent, history);
+AgenticRagMetrics.PlanningLatencyMs.Record(planningStopwatch.Elapsed.TotalMilliseconds);
+
+// Step 5: Routing decision
+if (plan.IsComplex)
+    AgenticRagMetrics.RoutedComplex.Add(1);
+else
+    AgenticRagMetrics.RoutedSimple.Add(1);
+
+// Step 6: LLM generation
+var genStopwatch = Stopwatch.StartNew();
+var response = await _generator.GenerateAsync(plan, context, history, ct);
+AgenticRagMetrics.GenerationLatencyMs.Record(genStopwatch.Elapsed.TotalMilliseconds);
+
+// Step 7: Reflection with retry
+for (int attempt = 0; attempt &lt; maxRetries; attempt++)
+{
+    var eval = await _reflection.EvaluateAsync(query, context, response.Answer, ct);
+    if (eval.Score &gt;= _settings.ReflectionThreshold) break;
+    AgenticRagMetrics.ReflectionRetries.Add(1);
+    response = await _generator.GenerateAsync(plan, context, history, ct);
+}
+
+// Step 8: Bundle final metrics
+AgenticRagMetrics.ReflectionScore.Record(reflection.Score);
+AgenticRagMetrics.PipelineLatencyMs.Record(pipelineStopwatch.Elapsed.TotalMilliseconds);
+AgenticRagMetrics.ToolCalls.Add(tokenUsage.ToolCallCount);
+AgenticRagMetrics.ToolErrors.Add(tokenUsage.ToolErrorCount);
+AgenticRagMetrics.PiiRedactions.Add(piiResult?.RedactionCount ?? 0);
+AgenticRagMetrics.EstimatedCostUsd.Record(
+    (tokenUsage.TotalTokens / 1_000_000.0) * _settings.CostPer1MTokens);</code></pre>
+
+<hr class="chapter-break">
+<h2 id="eval-impl">5. Evaluation: Real Implementation</h2>
+<p>Automated evaluation is how you get a daily quality score instead of hoping users will tell you when the system degrades. Our eval script runs in CI and produces five outputs: RAGAS scores, intent confusion matrix, latency report, cost report, and a per-question detail table.</p>
+
+<h3 id="golden-set">5.1 Golden Test Set</h3>
+<p>The golden set is <code>eval/golden_test_set.json</code>. Each entry has a question, the expected answer, the ground-truth context chunks, and&mdash;added in this implementation&mdash;an <code>intent</code> label used to build the confusion matrix.</p>
+
+<pre><code>[
+  {
+    "question": "What is Retrieval-Augmented Generation?",
+    "ground_truth": "RAG is a technique that combines retrieval of relevant documents with generative AI to produce grounded answers.",
+    "contexts": ["RAG stands for Retrieval-Augmented Generation..."],
+    "intent": "FactualLookup"
+  },
+  {
+    "question": "Show me all orders placed in the last 30 days for customer ID 1042",
+    "ground_truth": "SELECT * FROM orders WHERE customer_id = 1042 AND order_date &gt;= DATEADD(day,-30,GETDATE())",
+    "contexts": ["The orders table stores customer_id, order_date, total_amount..."],
+    "intent": "DataRetrieval"
+  },
+  {
+    "question": "Compare the performance of GPT-4 and GPT-3.5 for summarization tasks",
+    "ground_truth": "GPT-4 achieves higher faithfulness scores (0.92 vs 0.78) but at 10x the cost...",
+    "contexts": ["GPT-4 benchmarks show...", "GPT-3.5 performance on summarization..."],
+    "intent": "ComparisonAnalysis"
+  }
+]</code></pre>
+
+<h3 id="ragas">5.2 RAGAS Metrics</h3>
+<table>
+  <thead><tr><th>Metric</th><th>What it measures</th><th>Pass threshold</th><th>Failure example</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Faithfulness</strong></td><td>Are all claims in the answer supported by the retrieved context? Hallucination detector.</td><td>&ge; 0.80</td><td>Answer says "revenue was $4.2M" but context only mentions $3.9M</td></tr>
+    <tr><td><strong>Answer Relevancy</strong></td><td>Does the answer address the question that was actually asked?</td><td>&ge; 0.75</td><td>Question asks about returns policy; answer discusses shipping times</td></tr>
+    <tr><td><strong>Context Precision</strong></td><td>Are the retrieved chunks ranked with the most relevant ones first?</td><td>&ge; 0.70</td><td>Chunk 3 is most relevant but was ranked 8th by the retriever</td></tr>
+    <tr><td><strong>Context Recall</strong></td><td>Did retrieval surface all the chunks needed to answer the question?</td><td>&ge; 0.70</td><td>The pricing table chunk was never retrieved; answer is incomplete</td></tr>
+  </tbody>
+</table>
+<div class="callout-warn"><p><strong>Faithfulness is your hallucination detector.</strong> A score &lt; 0.80 means the LLM is making claims that are not in the retrieved context. This is the most dangerous failure mode.</p></div>
+
+<h3 id="confusion">5.3 Intent Confusion Matrix</h3>
+<p>The confusion matrix exposes misclassification errors that RAGAS cannot see. If the system classifies a <code>DataRetrieval</code> query as <code>FactualLookup</code>, it will skip the SQL tool entirely and return a hallucinated answer that scores well on RAGAS (because the LLM is confident) but is factually wrong.</p>
+
+<pre><code># eval/run_eval.py &mdash; confusion matrix section
+from sklearn.metrics import confusion_matrix, classification_report
+import pandas as pd
+
+# Collect predicted intents by calling the live API
+predicted_intents = []
+for sample in test_set:
+    resp = requests.post(API_URL, json={"query": sample["question"], "sessionId": "eval"})
+    predicted_intents.append(resp.json().get("intent", "Unknown"))
+
+actual_intents = [s["intent"] for s in test_set]
+
+# Build confusion matrix
+labels = sorted(set(actual_intents + predicted_intents))
+cm = confusion_matrix(actual_intents, predicted_intents, labels=labels)
+df_cm = pd.DataFrame(cm, index=labels, columns=labels)
+
+print("\n=== Intent Confusion Matrix ===")
+print("Rows = Actual, Columns = Predicted")
+print(df_cm.to_string())
+print("\n=== Classification Report ===")
+print(classification_report(actual_intents, predicted_intents, labels=labels))</code></pre>
+
+<p>Sample output:</p>
+<pre><code>=== Intent Confusion Matrix ===
+Rows = Actual, Columns = Predicted
+                   Ambiguous  ComparisonAnalysis  DataRetrieval  FactualLookup  GeneralChitchat  ProceduralHowTo
+Ambiguous                  1                   0              0              0                0                0
+ComparisonAnalysis         0                   2              0              0                0                0
+DataRetrieval              0                   0              3              0                0                0
+FactualLookup              0                   0              0              2                0                0
+GeneralChitchat            0                   0              0              0                1                0
+ProceduralHowTo            0                   0              0              0                0                1
+
+=== Classification Report ===
+                    precision  recall  f1-score  support
+ComparisonAnalysis       1.00    1.00      1.00        2
+DataRetrieval            1.00    1.00      1.00        3
+FactualLookup            1.00    1.00      1.00        2</code></pre>
+
+<h3 id="reflection">5.4 Self-Reflection Scoring</h3>
+<p>The <code>ReflectionService</code> asks an LLM judge to score each response on four criteria before it is returned to the user. This catches low-quality responses before they reach the end user.</p>
+<table>
+  <thead><tr><th>Criterion</th><th>Weight</th><th>What the judge checks</th></tr></thead>
+  <tbody>
+    <tr><td>Relevance</td><td>30 %</td><td>Does the answer directly address the user's question?</td></tr>
+    <tr><td>Completeness</td><td>25 %</td><td>Does the answer cover all aspects of the question?</td></tr>
+    <tr><td>Accuracy</td><td>30 %</td><td>Are factual claims verifiable against the retrieved context?</td></tr>
+    <tr><td>Clarity</td><td>15 %</td><td>Is the answer well-structured and easy to understand?</td></tr>
+  </tbody>
+</table>
+<p>If the weighted average score falls below <code>_settings.ReflectionThreshold</code> (default 0.7), the orchestrator regenerates the answer with an augmented prompt that includes the judge's critique. This is tracked by <code>rag.reflection.retries</code>.</p>
+
+<hr class="chapter-break">
+<h2 id="feedback-impl">6. Feedback Loop Implementation</h2>
+<p>RAGAS and reflection scores are automated proxies. Human feedback is the ground truth. Wiring a simple thumbs-up/down endpoint closes the loop between production user satisfaction and your quality metrics dashboard.</p>
+
+<pre><code>// src/AgenticRAG.Core/Models/AgentModels.cs &mdash; added record
+/// &lt;summary&gt;
+/// Payload for POST /api/agent/feedback.
+/// SessionId ties feedback to a specific response in logs.
+/// &lt;/summary&gt;
+public class FeedbackRequest
+{
+    public required string SessionId { get; init; }
+    public required bool IsPositive { get; init; }
+    public string? Comment { get; init; }
+}</code></pre>
+
+<pre><code>// src/AgenticRAG.Api/Controllers/AgentController.cs &mdash; new endpoint
+/// &lt;summary&gt;
+/// Records a user feedback signal (thumbs up/down) for a completed session.
+/// Emits FeedbackPositive or FeedbackNegative counter to Azure Monitor.
+/// &lt;/summary&gt;
+[HttpPost("feedback")]
+public IActionResult RecordFeedback([FromBody] FeedbackRequest request)
+{
+    if (string.IsNullOrWhiteSpace(request.SessionId))
+        return BadRequest(new { error = "SessionId is required" });
+
+    if (request.IsPositive)
+    {
+        AgenticRagMetrics.FeedbackPositive.Add(1);
+        _logger.LogInformation("Positive feedback for session {SessionId}", request.SessionId);
+    }
+    else
+    {
+        AgenticRagMetrics.FeedbackNegative.Add(1);
+        _logger.LogInformation("Negative feedback for session {SessionId}: {Comment}",
+            request.SessionId, request.Comment ?? "(none)");
+    }
+
+    return Ok(new { accepted = true });
+}</code></pre>
+
+<blockquote><p><strong>Correlating feedback with quality metrics:</strong> Because both the feedback endpoint and the orchestrator log the <code>sessionId</code>, you can join them in KQL: find all sessions where <code>FeedbackNegative</code> fired, look up their correlation IDs, then query the <code>rag.reflection.score</code> histogram values for those sessions. If low-feedback sessions cluster at low reflection scores, your self-evaluation is working as a leading indicator.</p></blockquote>
+<hr class="chapter-break">
+<h2 id="scenario-happy">7. Scenario: The Happy Path (Annotated)</h2>
+<p>Walk through what happens to a well-formed query, with the millisecond timing and metric emission at each step.</p>
+<p><strong>Query:</strong> <em>"What are the top 5 products by revenue in Q3 2024?"</em><br>
+<strong>Intent (predicted):</strong> DataRetrieval &nbsp;|&nbsp; <strong>Route:</strong> Complex</p>
+
+<div class="timeline">
+  <div class="tl-step ok" data-n="1">
+    <h4>Cache Miss <span class="ms">~2 ms</span></h4>
+    <p>Vector similarity to nearest cached query = 0.61, below the 0.85 threshold. <code>rag.cache.misses +1</code></p>
+  </div>
+  <div class="tl-step ok" data-n="2">
+    <h4>Ambiguity Check Passes <span class="ms">~35 ms</span></h4>
+    <p>Query is specific: date range + entity type + metric. No clarification needed. No metric emitted.</p>
+  </div>
+  <div class="tl-step ok" data-n="3">
+    <h4>Intent: DataRetrieval <span class="ms">~80 ms</span></h4>
+    <p>Tier-1 rule: query contains "top 5" + "revenue" + structured date. Skips LLM call. <code>rag.intent.classified{intent=DataRetrieval} +1</code></p>
+  </div>
+  <div class="tl-step ok" data-n="4">
+    <h4>Query Planning <span class="ms">+120 ms</span></h4>
+    <p>Planner decides: vector search for schema context + SQL tool for data. Marks <code>IsComplex=true</code>. <code>rag.planning.latency_ms: 120</code> &mdash; <code>rag.route.complex +1</code></p>
+  </div>
+  <div class="tl-step ok" data-n="5">
+    <h4>Tools Execute: Vector + SQL <span class="ms">+280 ms</span></h4>
+    <p>VectorSearch returns 4 schema chunks. SQL tool generates and runs the query, returns 5 rows. <code>rag.tool.calls +2</code></p>
+  </div>
+  <div class="tl-step ok" data-n="6">
+    <h4>LLM Generation <span class="ms">+1,200 ms</span></h4>
+    <p>GPT-4o synthesises the SQL results into a formatted answer with a markdown table. <code>rag.generation.latency_ms: 1200</code></p>
+  </div>
+  <div class="tl-step ok" data-n="7">
+    <h4>Reflection: Score 0.91 <span class="ms">+350 ms</span></h4>
+    <p>Judge scores: Relevance 0.95, Completeness 0.90, Accuracy 0.92, Clarity 0.87. Weighted average = 0.91. Above 0.70 threshold &mdash; no retry. <code>rag.reflection.score: 0.91</code></p>
+  </div>
+  <div class="tl-step ok" data-n="8">
+    <h4>Bundle &amp; Return <span class="ms">~2,070 ms total</span></h4>
+    <p>Response cached for future similar queries. <code>rag.pipeline.latency_ms: 2070</code> &mdash; <code>rag.cost.estimated_usd: 0.0042</code></p>
+  </div>
+</div>
+<div class="callout-success"><p><strong>Summary:</strong> 8 metrics emitted, 2 tool calls, 1 LLM generation, 0 retries. Total latency 2,070 ms. Cost $0.0042.</p></div>
+
+<hr class="chapter-break">
+<h2 id="scenario-retry">8. Scenario: Tool Failure + Schema-First Recovery</h2>
+<p><strong>Query:</strong> <em>"Show me all invoices where payment_status is 'pending' and amount &gt; 5000"</em><br>
+<strong>Intent:</strong> DataRetrieval &nbsp;|&nbsp; <strong>Route:</strong> Complex</p>
+<p>The first generated SQL references a column name that does not exist.</p>
+
+<div class="timeline">
+  <div class="tl-step ok" data-n="1">
+    <h4>Cache Miss / Full Pipeline Starts <span class="ms">~2 ms</span></h4>
+    <p><code>rag.cache.misses +1</code></p>
+  </div>
+  <div class="tl-step ok" data-n="2">
+    <h4>Intent: DataRetrieval, Route: Complex <span class="ms">~90 ms</span></h4>
+    <p><code>rag.intent.classified{intent=DataRetrieval} +1</code> &mdash; <code>rag.route.complex +1</code></p>
+  </div>
+  <div class="tl-step ok" data-n="3">
+    <h4>First SQL Attempt <span class="ms">+240 ms</span></h4>
+    <p>LLM generates: <code>SELECT * FROM invoices WHERE payment_status = 'pending' AND invoice_amount &gt; 5000</code>. <code>rag.tool.calls +1</code></p>
+  </div>
+  <div class="tl-step fail" data-n="4">
+    <h4>SQL Error: Column Not Found <span class="ms">+50 ms</span></h4>
+    <p>SQL Server returns: <em>Invalid column name 'invoice_amount'</em>. <code>rag.tool.errors +1</code></p>
+  </div>
+  <div class="tl-step warn" data-n="5">
+    <h4>Schema-First Recovery Triggered <span class="ms">+180 ms</span></h4>
+    <p>Orchestrator fetches the actual <code>invoices</code> table schema from vector index. Discovers column is <code>total_amount</code>. Re-feeds schema to planner.</p>
+  </div>
+  <div class="tl-step ok" data-n="6">
+    <h4>Corrected SQL Succeeds <span class="ms">+260 ms</span></h4>
+    <p>New query: <code>SELECT * FROM invoices WHERE payment_status = 'pending' AND total_amount &gt; 5000</code>. Returns 12 rows. <code>rag.tool.calls +1</code> &mdash; <code>rag.tool.recoveries +1</code></p>
+  </div>
+  <div class="tl-step ok" data-n="7">
+    <h4>Generate + Reflect + Return <span class="ms">+1,650 ms</span></h4>
+    <p>Reflection score 0.88. <code>rag.pipeline.latency_ms: 2470</code></p>
+  </div>
+</div>
+<div class="callout-warn"><p><strong>Key metric signal:</strong> If <code>rag.tool.recoveries / rag.tool.errors</code> drops below 0.80, recovery is failing more than 20% of the time &mdash; likely a schema drift issue. Add an alert on this ratio.</p></div>
+
+<hr class="chapter-break">
+<h2 id="scenario-cache">9. Scenario: Semantic Cache Hit</h2>
+<p>Two minutes after the Q3 revenue question, a different user asks: <em>"Which products had the highest revenue in Q3?"</em></p>
+<p>The queries are semantically equivalent (cosine similarity 0.93 &gt; threshold 0.85) even though the text differs.</p>
+
+<table>
+  <thead><tr><th>Step</th><th>Cache Hit</th><th>Full Pipeline</th></tr></thead>
+  <tbody>
+    <tr><td>Latency</td><td><strong>~15 ms</strong></td><td>~2,070 ms</td></tr>
+    <tr><td>LLM tokens</td><td><strong>0</strong></td><td>~4,200</td></tr>
+    <tr><td>Estimated cost</td><td><strong>$0.0000</strong></td><td>$0.0042</td></tr>
+    <tr><td>Tool calls</td><td><strong>0</strong></td><td>2</td></tr>
+    <tr><td>Metrics emitted</td><td><code>rag.cache.hits +1</code></td><td>8 metrics</td></tr>
+  </tbody>
+</table>
+<blockquote><p><strong>Interview insight:</strong> The cache hit rate is one of the most important cost-control metrics in production RAG. A 40% cache hit rate on a system processing 10,000 requests/day saves roughly $16/day (at GPT-4o pricing). Over a month that is $480 of avoided cost for no quality tradeoff.</p></blockquote>
+
+<hr class="chapter-break">
+<h2 id="incident">10. Incident: Silent Quality Degradation</h2>
+<h3>The scenario</h3>
+<p>A product manager updates the system prompt to be "more concise." No tests fail. Deployment succeeds. Latency improves slightly (shorter outputs). But the reflection score histogram&apos;s P50 drifts from 0.86 to 0.71 over 48 hours as more DataRetrieval queries hit the new prompt and return answers that omit key table columns. No alert fires because latency and error rates are fine.</p>
+<h3>Detection timeline (with observability)</h3>
+<div class="timeline">
+  <div class="tl-step ok" data-n="1">
+    <h4>Hour 0: Deployment</h4>
+    <p>New system prompt deployed. Metrics normal. Dashboards green.</p>
+  </div>
+  <div class="tl-step warn" data-n="2">
+    <h4>Hour 6: Dashboard Alert</h4>
+    <p><code>rag.reflection.score</code> P50 drops from 0.86 to 0.79. Azure Monitor alert fires: "Reflection score P50 below 0.80 for 15 consecutive minutes."</p>
+  </div>
+  <div class="tl-step warn" data-n="3">
+    <h4>Hour 12: Feedback Signal</h4>
+    <p><code>rag.feedback.negative</code> counter climbs. Ratio <code>negative/(positive+negative)</code> crosses 15% threshold. Second alert fires.</p>
+  </div>
+  <div class="tl-step ok" data-n="4">
+    <h4>Hour 14: KQL Investigation</h4>
+    <p>Engineer runs confusion-matrix KQL: misclassifications unchanged. Runs latency KQL: generation latency down (shorter outputs). Runs per-intent score query: DataRetrieval intent scores drop the most. Identifies system prompt change as root cause via deployment correlation.</p>
+  </div>
+</div>
+<div class="callout-success"><p><strong>Without observability:</strong> this incident would have gone undetected for days or weeks until accumulating user complaints escalated it. With observability it was detected and root-caused in 14 hours.</p></div>
+
+<hr class="chapter-break">
+<h2 id="before-after">11. Before vs After Observability</h2>
+<div class="ba-grid">
+  <div class="ba-box before">
+    <h4>Before</h4>
+    <ul>
+      <li>HTTP 200 means "working"</li>
+      <li>Quality measured by manual spot checks</li>
+      <li>Silent hallucinations discovered via support tickets</li>
+      <li>No cache visibility &mdash; can't tell if caching helps</li>
+      <li>Prompt changes deployed with no quality gate</li>
+      <li>Cost unknown until monthly Azure bill</li>
+      <li>Tool failures swallowed silently in try/catch</li>
+      <li>User satisfaction: vibes-based</li>
+    </ul>
+  </div>
+  <div class="ba-box after">
+    <h4>After</h4>
+    <ul>
+      <li>15 custom metrics covering every pipeline stage</li>
+      <li>Automated RAGAS evaluation on nightly CI</li>
+      <li>Reflection score alert detects quality drift in &lt; 6 hours</li>
+      <li>Cache hit rate tracked &mdash; cost savings measurable</li>
+      <li>Deployment quality gate: eval script fails CI if scores drop</li>
+      <li>Per-request USD cost tracked as histogram</li>
+      <li><code>rag.tool.recoveries/errors</code> ratio &mdash; recovery health visible</li>
+      <li>Thumbs-up/down counter with session correlation</li>
+    </ul>
+  </div>
+</div>
+
+<hr class="chapter-break">
+<h2 id="kql">12. KQL Dashboard Queries</h2>
+<p>These queries run in Azure Monitor (Log Analytics / Application Insights) against the telemetry exported by our OpenTelemetry pipeline.</p>
+
+<h3>12.1 Cache Hit Rate (Last 24 Hours)</h3>
+<pre><code>// Cache hit rate &mdash; what % of requests were served from cache?
+customMetrics
+| where timestamp &gt; ago(24h)
+| where name in ("rag.cache.hits", "rag.cache.misses")
+| summarize Total = sum(value) by name
+| evaluate pivot(name, sum(Total))
+| extend HitRate = round(todouble(['rag.cache.hits']) /
+    (['rag.cache.hits'] + ['rag.cache.misses']) * 100, 1)
+| project HitRate</code></pre>
+
+<h3>12.2 Reflection Score Percentiles (Hourly)</h3>
+<pre><code>// P50 / P95 reflection quality over the last 7 days, bucketed by hour
+customMetrics
+| where timestamp &gt; ago(7d)
+| where name == "rag.reflection.score"
+| summarize
+    P50 = percentile(value, 50),
+    P95 = percentile(value, 95),
+    Avg = avg(value)
+  by bin(timestamp, 1h)
+| render timechart</code></pre>
+
+<h3>12.3 Intent Routing Split</h3>
+<pre><code>// How many requests went simple vs complex route?
+customMetrics
+| where timestamp &gt; ago(24h)
+| where name in ("rag.route.simple", "rag.route.complex")
+| summarize Count = sum(value) by name
+| render piechart</code></pre>
+
+<h3>12.4 Negative Feedback Correlation with Reflection Score</h3>
+<pre><code>// Find sessions with negative feedback &mdash; what was their reflection score?
+let negativeSessions =
+    traces
+    | where timestamp &gt; ago(7d)
+    | where message contains "Negative feedback"
+    | extend SessionId = tostring(customDimensions["SessionId"])
+    | project SessionId, FeedbackTime = timestamp;
+
+customMetrics
+| where timestamp &gt; ago(7d)
+| where name == "rag.pipeline.latency_ms"
+| extend SessionId = tostring(customDimensions["sessionId"])
+| join kind=inner negativeSessions on SessionId
+| project SessionId, LatencyMs = value, FeedbackTime</code></pre>
+
+<h3>12.5 Daily Cost Estimate</h3>
+<pre><code>// Estimated LLM spend per day (last 14 days for trending)
+customMetrics
+| where timestamp &gt; ago(14d)
+| where name == "rag.cost.estimated_usd"
+| summarize DailyCostUsd = sum(value) by bin(timestamp, 1d)
+| extend FormattedCost = strcat("$", round(DailyCostUsd, 4))
+| project timestamp, DailyCostUsd, FormattedCost
+| render timechart</code></pre>
+
+<h3>12.6 Tool Recovery Rate</h3>
+<pre><code>// What fraction of tool errors were successfully recovered?
+customMetrics
+| where timestamp &gt; ago(24h)
+| where name in ("rag.tool.errors", "rag.tool.recoveries")
+| summarize Total = sum(value) by name
+| evaluate pivot(name, sum(Total))
+| extend RecoveryRate = round(
+    todouble(['rag.tool.recoveries']) / ['rag.tool.errors'] * 100, 1)
+| project RecoveryRate</code></pre>
+
+<hr class="chapter-break">
+<h2 id="alerts">13. Alert Rules</h2>
+<p>Define these as Azure Monitor metric alert rules with the thresholds and window sizes below.</p>
+<table>
+  <thead><tr><th>Alert Name</th><th>Metric</th><th>Condition</th><th>Window</th><th>Severity</th><th>Action</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Quality Drop</strong></td><td><code>rag.reflection.score</code> P50</td><td>&lt; 0.80</td><td>15 min</td><td>Sev 2</td><td>Page on-call, block deployment gate</td></tr>
+    <tr><td><strong>Cost Spike</strong></td><td><code>rag.cost.estimated_usd</code> sum</td><td>&gt; $5.00 per 15 min</td><td>15 min</td><td>Sev 2</td><td>Alert finance + engineering</td></tr>
+    <tr><td><strong>Cache Dead</strong></td><td><code>rag.cache.hits</code> / (<code>hits</code>+<code>misses</code>)</td><td>&lt; 10%</td><td>1 hour</td><td>Sev 3</td><td>Investigate vector index health</td></tr>
+    <tr><td><strong>Model Overuse</strong></td><td><code>rag.route.complex</code> / total</td><td>&gt; 90%</td><td>30 min</td><td>Sev 3</td><td>Check intent classifier accuracy</td></tr>
+    <tr><td><strong>Tool Failures</strong></td><td><code>rag.tool.errors</code></td><td>&gt; 10 per 5 min</td><td>5 min</td><td>Sev 1</td><td>Immediate page &mdash; SQL or vector store down</td></tr>
+    <tr><td><strong>Negative Feedback</strong></td><td><code>rag.feedback.negative</code> / total</td><td>&gt; 15%</td><td>1 hour</td><td>Sev 2</td><td>Quality review + prompt audit</td></tr>
+    <tr><td><strong>PII Spike</strong></td><td><code>rag.privacy.pii_redactions</code></td><td>&gt; 50 per 5 min</td><td>5 min</td><td>Sev 1</td><td>Page security team</td></tr>
+    <tr><td><strong>High Latency</strong></td><td><code>rag.pipeline.latency_ms</code> P95</td><td>&gt; 8,000 ms</td><td>15 min</td><td>Sev 2</td><td>Check LLM API quota and SQL index</td></tr>
+  </tbody>
+</table>
+
+<hr class="chapter-break">
+<h2 id="langfuse">14. Langfuse: Agent-Level LLM Tracing</h2>
+<p>Azure Monitor tells you <em>that</em> the pipeline is slow, <em>that</em> reflection scores are dropping, <em>that</em> tool errors are spiking. But it cannot tell you <strong>what prompt the LLM received</strong>, <strong>which documents were retrieved</strong>, or <strong>what the model said right before scoring low</strong>. That level of detail requires a second observability layer purpose-built for LLMs. That layer is <strong>Langfuse</strong>.</p>
+
+<h3 id="langfuse-why">14.1 Why Langfuse + Azure Monitor (Complementary, Not Competing)</h3>
+<p>Think of it as two detectives working the same case from different angles:</p>
+<table>
+  <thead><tr><th>Capability</th><th>Azure Monitor (SRE Layer)</th><th>Langfuse (AI Quality Layer)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>What it monitors</strong></td><td>Latency, error rates, cache ratios, cost histograms</td><td>Prompts, LLM responses, tool-call trees, generation replays</td></tr>
+    <tr><td><strong>Granularity</strong></td><td>Aggregate metrics (P50/P95 over time)</td><td>Individual request replay (see exact tokens sent/received)</td></tr>
+    <tr><td><strong>Alert capability</strong></td><td>Metric alerts (threshold-based, statistical)</td><td>Quality regression via eval dataset comparisons</td></tr>
+    <tr><td><strong>Cost tracking</strong></td><td>Custom histogram (<code>rag.cost.estimated_usd</code>)</td><td>Per-generation token-level cost (auto-computed from model pricing)</td></tr>
+    <tr><td><strong>Eval support</strong></td><td>None (metrics only)</td><td>Export production traces as eval datasets for regression testing</td></tr>
+    <tr><td><strong>Tool-call visibility</strong></td><td>Counter (<code>rag.tool.calls</code>) — total count only</td><td>Full tree: which tool, what query, what returned, in what order</td></tr>
+    <tr><td><strong>Prompt inspection</strong></td><td>Not possible (metrics don't store text)</td><td>See exact system prompt + user message + LLM response for any request</td></tr>
+    <tr><td><strong>Pipeline impact</strong></td><td>~2ms overhead per request (OTel SDK)</td><td>&lt;1&mu;s per call (Channel-based async queue)</td></tr>
+  </tbody>
+</table>
+
+<div class="callout-interview">
+  <div class="label">Interview Tip</div>
+  <p>"We run Azure Monitor and Langfuse side by side. Azure Monitor handles SRE metrics — latency P95 alerts, cost spike detection, cache hit ratio dashboards. Langfuse handles AI quality — prompt-level inspection, tool-call tree visualization, and eval dataset export. When an Azure Monitor alert fires (e.g., reflection score drop), we use Langfuse to find the specific prompt or model behaviour that caused it."</p>
+</div>
+
+<h3 id="langfuse-hierarchy">14.2 Trace → Span → Generation (The Three-Level Hierarchy)</h3>
+<p>Langfuse organises observability data into three nested levels:</p>
+
+<div class="pipeline">
+  <span class="pill" style="background:#7b5ea7">Trace</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill" style="background:#2980b9">Span</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill" style="background:#e2682a">Generation</span>
+</div>
+
+<table>
+  <thead><tr><th>Level</th><th>What It Represents</th><th>Pipeline Mapping</th><th>Key Data Captured</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Trace</strong></td><td>One complete pipeline execution</td><td>One call to <code>ProcessAsync</code> or <code>StreamProcessAsync</code></td><td>Question, answer, session ID, tags (cache-hit, model, intent, low-confidence)</td></tr>
+    <tr><td><strong>Span</strong></td><td>A non-LLM sub-step</td><td>Cache check, guardrails, routing, PII redaction, memory operations</td><td>Start/end time, input/output, status (hit/miss/blocked)</td></tr>
+    <tr><td><strong>Generation</strong></td><td>An LLM call</td><td>Planning (GPT-4o-mini), Generation (GPT-4o), Reflection (GPT-4o-mini)</td><td>Model name, prompt, response, token usage, latency, quality score</td></tr>
+  </tbody>
+</table>
+
+<p>In the Langfuse UI, clicking a trace expands into all its child spans and generations in a timeline view — like Chrome DevTools for your LLM pipeline.</p>
+
+<h3 id="langfuse-service">14.3 LangfuseTracingService.cs — The Implementation</h3>
+<p>Since Langfuse does not publish an official .NET SDK, we built a lightweight service that talks directly to the Langfuse REST API. The architecture uses a <strong>Channel-based background queue</strong> to ensure tracing never blocks the user-facing pipeline.</p>
+
+<pre><code>// Architecture: Channel-based async background queue
+//
+// Orchestrator (hot path)          Background Task (cold path)
+// ┌────────────────────────┐       ┌──────────────────────────────┐
+// │ CreateTrace()           │──────▶│                              │
+// │ CreateSpan()            │──────▶│  Channel&lt;LangfuseEvent&gt;     │
+// │ CreateGeneration()      │──────▶│  (bounded, 10000 capacity)   │
+// │ EndGeneration()         │──────▶│                              │
+// │ EndSpan()               │──────▶│  Every 5s OR every 50 events:│
+// │ UpdateTrace()           │──────▶│  HTTP POST → Langfuse API    │
+// └────────────────────────┘       └──────────────────────────────┘
+// ~1μs per call (just a             Async, non-blocking, tolerant
+//  channel write)                   of Langfuse downtime</code></pre>
+
+<h4>Key Design Decisions</h4>
+<ul>
+  <li><strong>BoundedChannel with DropOldest:</strong> If the channel fills up (10,000 events), the oldest events are silently dropped. This prevents memory leaks if Langfuse is unreachable.</li>
+  <li><strong>Basic Auth:</strong> Langfuse API uses <code>base64(publicKey:secretKey)</code> as HTTP Basic Auth. Keys are stored in User Secrets or Key Vault — never in <code>appsettings.json</code>.</li>
+  <li><strong>Batch ingestion:</strong> Events are sent via <code>POST /api/public/ingestion</code> in batches of up to 50 events. This reduces HTTP overhead from one-request-per-event to one-request-per-flush.</li>
+  <li><strong>Graceful degradation:</strong> If Langfuse is down, all events are silently dropped. Zero impact on the user-facing pipeline. No exceptions, no retries, no circuit breakers needed.</li>
+</ul>
+
+<pre><code>// src/AgenticRAG.Core/Observability/LangfuseTracingService.cs — Key methods
+
+public class LangfuseTracingService : IDisposable
+{
+    private readonly Channel&lt;LangfuseEvent&gt; _eventChannel;
+    private readonly HttpClient _httpClient;
+    private readonly Task _flushTask;
+
+    // ── Public API (called by the orchestrator) ──
+
+    /// Creates the top-level trace for one pipeline execution.
+    /// Returns traceId used to link all child spans and generations.
+    public string CreateTrace(string name, string sessionId,
+        object? input = null, List&lt;string&gt;? tags = null)
+    {
+        var traceId = Guid.NewGuid().ToString();
+        if (!_settings.Enabled) return traceId;  // No-op if disabled
+        Enqueue(new LangfuseEvent {
+            Type = "trace-create",
+            Body = new LangfuseTraceBody {
+                Id = traceId, Name = name,
+                SessionId = sessionId, Input = input, Tags = tags
+            }
+        });
+        return traceId;
+    }
+
+    /// Creates a span for a non-LLM sub-step (cache, routing, guardrails).
+    public string CreateSpan(string traceId, string name,
+        object? input = null) { /* enqueue span-create */ }
+
+    /// Ends a span with output and timing.
+    public void EndSpan(string spanId, string traceId,
+        object? output = null) { /* enqueue span-update */ }
+
+    /// Creates a generation for an LLM call (planning, generation, reflection).
+    /// Model name is recorded for automatic cost computation in Langfuse.
+    public string CreateGeneration(string traceId, string name,
+        string model, object? input = null) { /* enqueue generation-create */ }
+
+    /// Ends a generation with response, token counts, and metadata.
+    /// Token counts enable per-request cost tracking in Langfuse dashboards.
+    public void EndGeneration(string generationId, string traceId,
+        object? output = null, int? promptTokens = null,
+        int? completionTokens = null) { /* enqueue generation-update */ }
+
+    // ── Background flush (private) ──
+    // Timer-based: flush every FlushIntervalSeconds (default 5s)
+    // Size-based: flush immediately when batch hits MaxBatchSize (default 50)
+    private async Task FlushLoopAsync(CancellationToken ct) { ... }
+    private async Task SendBatchAsync(List&lt;LangfuseEvent&gt; batch)
+    {
+        // POST /api/public/ingestion with Basic Auth
+        // If request fails → log warning, drop batch, continue
+    }
+}</code></pre>
+
+<h3 id="langfuse-instrument">14.4 Instrumentation Points in the Orchestrator</h3>
+<p>The orchestrator calls <code>LangfuseTracingService</code> at each major pipeline step. Here is exactly where each Langfuse event is emitted:</p>
+
+<div class="pipeline">
+  <span class="pill" style="background:#7b5ea7">Create Trace</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill cache">Cache Span</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill gate">Guard Span</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill" style="background:#e2682a">Planning Gen</span>
+  <span class="pill emit">GPT-4o-mini</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill" style="background:#e2682a">Generation Gen</span>
+  <span class="pill emit">GPT-4o</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill reflect">Reflection Gen</span>
+  <span class="pill emit">GPT-4o-mini</span>
+  <span class="arrow">&#8594;</span>
+  <span class="pill" style="background:#7b5ea7">Update Trace</span>
+</div>
+
+<pre><code>// AgentOrchestrator.cs — Langfuse instrumentation annotated
+
+// ── START: Create trace (one per pipeline execution) ──
+var langfuseTraceId = _langfuseService.CreateTrace(
+    "agent-pipeline", sessionId,
+    input: new { question = request.Question },
+    tags: new List&lt;string&gt; { "sync" });
+
+// ── STEP 1: Cache check span ──
+var cacheSpanId = _langfuseService.CreateSpan(
+    langfuseTraceId, "cache-check",
+    input: new { question = request.Question });
+// ... cache logic ...
+_langfuseService.EndSpan(cacheSpanId, langfuseTraceId,
+    output: new { hit = false });
+
+// ── STEP 6A: Planning generation (GPT-4o-mini) ──
+var planGenId = _langfuseService.CreateGeneration(
+    langfuseTraceId, "planning", "gpt-4o-mini",
+    input: new { messageCount = messages.Count });
+// ... planning LLM call ...
+_langfuseService.EndGeneration(planGenId, langfuseTraceId,
+    output: new { text = planningResponse.Text, toolsUsed },
+    promptTokens: planTokens / 2,
+    completionTokens: planTokens / 2);
+
+// ── STEP 6C: Generation (GPT-4o, complex only) ──
+var complexGenId = _langfuseService.CreateGeneration(
+    langfuseTraceId, "generation", "gpt-4o",
+    input: new { intent, toolsUsed });
+// ... generation LLM call ...
+_langfuseService.EndGeneration(complexGenId, langfuseTraceId,
+    output: new { text = answer });
+
+// ── STEP 7: Reflection generation (GPT-4o-mini) ──
+var reflectionGenId = _langfuseService.CreateGeneration(
+    langfuseTraceId, "reflection", "gpt-4o-mini",
+    input: new { question, answerPreview });
+// ... reflection LLM call ...
+_langfuseService.EndGeneration(reflectionGenId, langfuseTraceId,
+    output: new { score = reflectionScore },
+    level: reflectionScore &lt; threshold ? "WARNING" : "DEFAULT");
+
+// ── END: Finalize trace with complete metadata ──
+_langfuseService.UpdateTrace(langfuseTraceId,
+    output: new {
+        answer, reflectionScore, modelUsed,
+        toolsUsed, latencyMs, estimatedCostUsd
+    },
+    level: isLowConfidence ? "WARNING" : "DEFAULT",
+    tags: new List&lt;string&gt; { "model:gpt-4o", "intent:DataRetrieval" });</code></pre>
+
+<h3 id="langfuse-pipeline">14.5 Full Pipeline Trace (What You See in Langfuse UI)</h3>
+<p>When you open a trace in the Langfuse dashboard, you see a timeline like this:</p>
+
+<div class="timeline">
+  <div class="tl-step ok" data-n="T">
+    <h4>Trace: agent-pipeline <span class="ms">session: abc123</span></h4>
+    <p>Input: "What are the top 5 products by revenue in Q3 2024?"</p>
+    <p>Tags: <code>sync</code>, <code>model:gpt-4o</code>, <code>intent:DataRetrieval</code></p>
+  </div>
+  <div class="tl-step ok" data-n="S">
+    <h4>Span: cache-check <span class="ms">2 ms</span></h4>
+    <p>Output: <code>{ hit: false }</code></p>
+  </div>
+  <div class="tl-step ok" data-n="G">
+    <h4>Generation: planning <span class="ms">420 ms &nbsp;|&nbsp; GPT-4o-mini</span></h4>
+    <p>Input: 4 messages (system + history + user question)</p>
+    <p>Output: Called SearchDocumentsAsync, QuerySqlAsync → initial analysis</p>
+    <p>Tokens: ~1,200 prompt + ~800 completion = 2,000 total</p>
+  </div>
+  <div class="tl-step ok" data-n="G">
+    <h4>Generation: generation <span class="ms">1,200 ms &nbsp;|&nbsp; GPT-4o</span></h4>
+    <p>Input: Intent-specific prompt + tool results + initial analysis</p>
+    <p>Output: Formatted answer with markdown table and citations</p>
+    <p>Tokens: ~2,400 prompt + ~600 completion = 3,000 total</p>
+  </div>
+  <div class="tl-step ok" data-n="G">
+    <h4>Generation: reflection <span class="ms">350 ms &nbsp;|&nbsp; GPT-4o-mini</span></h4>
+    <p>Output: <code>{ score: 8.5, threshold: 6 }</code> — PASS, no retry needed</p>
+  </div>
+  <div class="tl-step ok" data-n="T">
+    <h4>Trace Output <span class="ms">2,070 ms total</span></h4>
+    <p>Answer: "The top 5 products by revenue in Q3 2024 are: ..." [truncated]</p>
+    <p>Reflection: 8.5/10 &nbsp;|&nbsp; Model: gpt-4o &nbsp;|&nbsp; Cost: $0.0042</p>
+  </div>
+</div>
+
+<div class="callout-success"><p><strong>Key insight:</strong> With this trace, you can see the exact prompt that was sent to GPT-4o, every tool result that was retrieved, the reflection judge's reasoning, and the final cost — all from the Langfuse dashboard. Azure Monitor can tell you the latency was 2,070ms. Langfuse can tell you <em>why</em> it took that long and <em>exactly what happened</em> at each step.</p></div>
+
+<h3 id="langfuse-config">14.6 Configuration</h3>
+<p>Langfuse is disabled by default. To enable it, add the following to <code>appsettings.json</code> (or better: User Secrets / Key Vault for the secret key):</p>
+
+<pre><code>// appsettings.json — Langfuse configuration
+{
+  "Langfuse": {
+    "Enabled": true,                           // Master toggle
+    "Host": "https://cloud.langfuse.com",      // Or self-hosted URL
+    "PublicKey": "pk-lf-xxxxxxxx",             // From Langfuse Project Settings
+    "SecretKey": "sk-lf-xxxxxxxx",             // ⚠️ Use User Secrets or Key Vault!
+    "FlushIntervalSeconds": 5,                  // Batch flush timer
+    "MaxBatchSize": 50                          // Events per batch
+  }
+}</code></pre>
+
+<div class="callout-warn"><p><strong>Security:</strong> Never commit <code>SecretKey</code> to source control. Use <code>dotnet user-secrets set "Langfuse:SecretKey" "sk-lf-xxx"</code> for local dev, and Azure Key Vault references for production.</p></div>
+
+<pre><code>// Program.cs — Registration (alongside Azure Monitor)
+// Langfuse tracing sits next to Azure Monitor — both active simultaneously.
+var langfuseSettings = builder.Configuration
+    .GetSection("Langfuse").Get&lt;LangfuseSettings&gt;() ?? new LangfuseSettings();
+builder.Services.AddSingleton(langfuseSettings);
+builder.Services.AddSingleton&lt;LangfuseTracingService&gt;();
+
+// Azure Monitor (unchanged) — handles SRE metrics
+builder.Services.AddOpenTelemetry()
+    .UseAzureMonitor()
+    .WithMetrics(metrics =&gt; metrics.AddMeter("AgenticRAG"));</code></pre>
+
+<h4>Self-hosted vs Cloud</h4>
+<table>
+  <thead><tr><th>Option</th><th>Setup</th><th>Free Tier</th><th>Best For</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Langfuse Cloud</strong></td><td>Sign up at cloud.langfuse.com → create project → copy keys</td><td>50k observations/month</td><td>Quick start, POC, small teams</td></tr>
+    <tr><td><strong>Self-hosted</strong></td><td><code>docker run langfuse/langfuse</code> (single container, Postgres required)</td><td>Unlimited</td><td>Data sovereignty, high volume, enterprise</td></tr>
+  </tbody>
+</table>
+
+<hr class="chapter-break">
+<h2 id="cheatsheet">15. Interview &amp; Review Cheatsheet</h2>
+
+<div class="cheat-section">
+  <h4>The Core Distinction</h4>
+  <ul>
+    <li><strong>Monitoring</strong> = predefined thresholds on known metrics &mdash; tells you <em>that</em> it broke</li>
+    <li><strong>Observability</strong> = instrument everything so you can explore unknown unknowns &mdash; tells you <em>why</em></li>
+    <li>LLMs need observability because quality failures are not binary and do not throw exceptions</li>
+  </ul>
+</div>
+
+<div class="cheat-section">
+  <h4>The Five Pillars (and what each covers)</h4>
+  <ul>
+    <li><strong>Metrics</strong> &mdash; aggregate numbers over time (counters, histograms); power dashboards and alerts</li>
+    <li><strong>Traces</strong> &mdash; request-scoped DAG of spans; enables "replay" of any individual request</li>
+    <li><strong>Structured Logs</strong> &mdash; JSON log lines with consistent fields; queryable in KQL</li>
+    <li><strong>Evaluation</strong> &mdash; automated RAGAS + intent confusion matrix; quality score over time</li>
+    <li><strong>Human Feedback</strong> &mdash; thumbs-up/down from real users; ground truth for all other metrics</li>
+  </ul>
+</div>
+
+<div class="cheat-section">
+  <h4>Key Numbers to Memorise</h4>
+  <ul>
+    <li>Faithfulness threshold: &ge; 0.80 (below = hallucination risk)</li>
+    <li>Reflection threshold: &ge; 0.70 (below = regenerate)</li>
+    <li>Cache threshold: cosine similarity &ge; 0.85 = semantic match</li>
+    <li>Latency SLO: P95 &lt; 8,000 ms end-to-end</li>
+    <li>Negative feedback SLO: &lt; 15% of rated responses</li>
+    <li>Tool recovery ratio: &ge; 80% errors recovered</li>
+  </ul>
+</div>
+
+<div class="cheat-section">
+  <h4>The .NET Implementation Stack</h4>
+  <ul>
+    <li><code>System.Diagnostics.Metrics.Meter</code> &mdash; built into .NET 8 BCL, zero extra packages</li>
+    <li><code>Azure.Monitor.OpenTelemetry.AspNetCore</code> &mdash; one package, one <code>UseAzureMonitor()</code> call</li>
+    <li><code>WithMetrics(m =&gt; m.AddMeter("AgenticRAG"))</code> &mdash; subscribes to our custom Meter</li>
+    <li>Static class pattern for metrics &mdash; importable anywhere, no constructor injection needed</li>
+    <li>Histograms for latency/cost/scores (because you need percentiles, not just totals)</li>
+    <li>Counters for discrete events (cache hits, retries, feedback)</li>
+  </ul>
+</div>
+
+<div class="cheat-section">
+  <h4>Langfuse (Agent-Level LLM Tracing)</h4>
+  <ul>
+    <li><strong>What is Langfuse?</strong> &mdash; Open-source LLM observability platform: trace-level prompt inspection, tool-call trees, token-level cost, eval dataset export</li>
+    <li><strong>Hierarchy:</strong> Trace (one pipeline execution) → Span (non-LLM step: cache, routing) → Generation (LLM call: planning, generation, reflection)</li>
+    <li><strong>Why alongside Azure Monitor?</strong> &mdash; Azure Monitor = SRE metrics (P95 latency, cost alerts). Langfuse = AI quality (prompt replay, tool-call trees, regression testing). They're complementary, not competing</li>
+    <li><strong>.NET Integration:</strong> No official SDK → custom REST client using <code>Channel&lt;LangfuseEvent&gt;</code> background queue. ~1&mu;s overhead per call (channel write). Batch POST to <code>/api/public/ingestion</code> every 5s or 50 events</li>
+    <li><strong>Resilience:</strong> BoundedChannel(10k, DropOldest). If Langfuse is down, events silently dropped — zero pipeline impact</li>
+    <li><strong>Auth:</strong> Basic Auth — <code>base64(publicKey:secretKey)</code>. Keys in User Secrets / Key Vault, never in appsettings.json</li>
+  </ul>
+</div>
+
+<div class="cheat-section">
+  <h4>Common Interview Questions &amp; One-Liners</h4>
+  <ul>
+    <li><em>"How do you detect hallucinations in production?"</em> &rarr; Faithfulness score from RAGAS nightly eval + real-time reflection scoring; both feed Azure Monitor alerts</li>
+    <li><em>"How do you know if a prompt change degraded quality?"</em> &rarr; Reflection score P50 histogram drops &mdash; 15-minute alert window catches it before users notice</li>
+    <li><em>"What's the difference between a counter and a histogram?"</em> &rarr; Counter = running total; Histogram = distribution (P50/P95/P99). Use histograms for anything where the average can lie (latency, cost, quality scores)</li>
+    <li><em>"How do you correlate user complaints with pipeline failures?"</em> &rarr; sessionId is present in logs, feedback endpoint, and metric tags &mdash; join on it in KQL</li>
+    <li><em>"Why static class for metrics instead of injected service?"</em> &rarr; Meters are process-scoped singletons. A static class is the idiomatic .NET pattern; it avoids lifetime mismatches and makes emission one-liners possible anywhere in the codebase</li>
+    <li><em>"Why Langfuse instead of LangSmith?"</em> &rarr; Open-source, self-hostable, language-agnostic REST API. LangSmith is LangChain-coupled and closed-source. Langfuse gives the same trace/generation/eval workflow without vendor lock-in</li>
+    <li><em>"How does Langfuse tracing avoid slowing down the pipeline?"</em> &rarr; Channel-based background queue. Public methods write to an in-memory channel (~1&mu;s) and return immediately. A background task flushes batches to Langfuse via HTTP — completely async, non-blocking</li>
+    <li><em>"What happens if Langfuse is unreachable?"</em> &rarr; HTTP POST fails silently (logged as warning). BoundedChannel has DropOldest policy. Zero impact on user-facing response. No retries, no circuit breakers needed — tracing is best-effort</li>
+  </ul>
+</div>
+
+<div class="callout-interview">
+  <div class="label">Final thought</div>
+  <p>Observability is not a feature you add after launch. It is the feedback loop that makes every subsequent improvement possible. Without it, you are tuning a system blindfolded. With it, every prompt change, every retrieval tweak, every new document ingested becomes a measurable experiment with a clear quality signal.</p>
+</div>
+</article>
+</main>
+</div>
+
+<button id="top-btn" aria-label="Back to top">&#8593;</button>
+<script>
+const progressBar=document.getElementById('progress');
+const wrap=document.querySelector('.content-wrap');
+if(wrap){wrap.addEventListener('scroll',()=>{const s=wrap.scrollTop,h=wrap.scrollHeight-wrap.clientHeight;progressBar.style.width=(h>0?(s/h*100):0)+'%'});}
+const topBtn=document.getElementById('top-btn');
+if(wrap){wrap.addEventListener('scroll',()=>{topBtn.classList.toggle('show',wrap.scrollTop>400)});}
+topBtn.addEventListener('click',()=>wrap&&wrap.scrollTo({top:0,behavior:'smooth'}));
+const sections=document.querySelectorAll('h2[id],h3[id]');
+const links=document.querySelectorAll('.sidebar a');
+const observer=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting){links.forEach(l=>l.classList.remove('active'));const link=document.querySelector('.sidebar a[href="#'+e.target.id+'"]');if(link)link.classList.add('active');}});},{root:wrap,threshold:0.2,rootMargin:'-15% 0px -70% 0px'});
+sections.forEach(s=>observer.observe(s));
+const sidebar=document.getElementById('sidebar');
+const overlay=document.getElementById('overlay');
+const menuBtn=document.getElementById('menu-toggle');
+menuBtn.addEventListener('click',()=>{sidebar.classList.toggle('open');overlay.classList.toggle('show');});
+overlay.addEventListener('click',()=>{sidebar.classList.remove('open');overlay.classList.remove('show');});
+sidebar.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{sidebar.classList.remove('open');overlay.classList.remove('show');}));
+</script>
+</body>
+</html>
