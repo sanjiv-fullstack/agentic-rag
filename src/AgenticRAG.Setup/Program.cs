@@ -5,24 +5,28 @@
 // WHAT IS THIS?
 // This console app creates ALL the infrastructure needed for document search:
 //   Step 1: Data Source — connects Azure AI Search to Blob Storage (where PDFs live)
-//   Step 2: Skillset — AI skills that chunk documents and generate embeddings
-//   Step 3: Index — the search index with fields, vector config, and semantic config
+//   Step 2: Skillset — Document Intelligence Layout + embedding pipeline
+//   Step 3: Index — the search index with vector config, semantic config, and enriched fields
 //   Step 4: Cache Index — a separate index for semantic caching of QA pairs
 //   Step 5: Indexer — the pipeline that pulls documents → runs skills → populates index
 //
 // WHEN TO RUN: Once after deploying Azure resources via Bicep. Re-run to recreate.
 //
-// KEY CONCEPTS FOR INTERVIEWS:
-//   - Chunk + Embed: Documents are split into 2000-char chunks with 200-char overlap,
-//     then each chunk is embedded into a vector using text-embedding-3-large
-//   - Index Projections: Instead of storing whole-document records, the skillset
-//     projects each CHUNK as a separate document in the index (one-to-many)
-//   - No DocumentExtractionSkill: Blob indexer natively extracts content into
-//     /document/content — adding DocumentExtractionSkill would cause a conflict
+// PRODUCTION-GRADE PIPELINE:
+//   - Document Intelligence Layout model extracts structured markdown (text + tables)
+//   - Text is chunked into 2000-char sections with 200-char overlap
+//   - Each chunk is embedded into a 1536-dim vector using text-embedding-3-large
+//   - Index includes content_type, section_heading, and figure_urls fields
+//   - Figure/chart extraction runs separately via the DocumentIngestionService API
 //
-// INTERVIEW TIP: "The setup creates a chunking + embedding pipeline using Azure AI Search
-// skillsets. Each PDF gets split into 2000-char chunks, embedded, and indexed for
-// hybrid search (BM25 + vector + semantic reranking)."
+// TWO INGESTION PATHS:
+//   1. Skillset/Indexer (this setup): Automatic processing when PDFs land in blob
+//   2. DocumentIngestionService API: On-demand with Document Intelligence figure extraction
+//
+// INTERVIEW TIP: "The setup creates a Document Intelligence-powered pipeline. PDFs get
+// analyzed for structure, chunked with overlap, embedded, and indexed for 3-layer
+// hybrid search (BM25 + vector + semantic reranking). Charts and figures are extracted
+// separately via the production ingestion API."
 // =====================================================================================
 using Azure.Identity;
 using Azure.Search.Documents.Indexes;
@@ -52,6 +56,7 @@ var embeddingDimensions = int.Parse(config["AzureOpenAI:EmbeddingDimensions"] ??
 var storageConnectionString = config["BlobStorage:ConnectionString"]
     ?? throw new InvalidOperationException("Missing BlobStorage:ConnectionString in appsettings.json");
 var blobContainer = config["BlobStorage:ContainerName"] ?? "documents";
+var docIntelEndpoint = config["DocumentIntelligence:Endpoint"] ?? "";
 
 var credential = new DefaultAzureCredential();
 var indexClient = new SearchIndexClient(new Uri(searchEndpoint), credential);
@@ -79,26 +84,63 @@ await indexerClient.CreateOrUpdateDataSourceConnectionAsync(dataSource);
 Console.WriteLine("  ✓ Data source created.");
 
 // =====================================================================================
-// STEP 2: SKILLSET — AI pipeline that chunks documents and creates embeddings
-// WHY: Raw PDFs can't be searched by meaning. We need to split them into chunks
-//      and convert each chunk into a vector embedding for semantic search.
-// HOW: Two skills in sequence:
-//      1. SplitSkill: Splits /document/content into 2000-char pages with 200-char overlap
-//      2. AzureOpenAIEmbeddingSkill: Converts each chunk into a vector using text-embedding-3-large
-// IMPORTANT: No DocumentExtractionSkill — the blob indexer natively extracts content
-//      into /document/content. Adding it would cause a "file_data unavailable" conflict.
+// STEP 2: SKILLSET — Document Intelligence Layout + Embedding pipeline
+// WHY: Raw PDFs can't be searched by meaning. We need to extract structured content,
+//      split into chunks, and embed each chunk for semantic search.
+// HOW: Three skills in sequence:
+//      1. DocumentIntelligenceLayoutSkill: Extracts structured markdown from PDFs
+//         (tables preserved, headers detected, better than native blob extraction)
+//      2. SplitSkill: Splits the markdown into 2000-char pages with 200-char overlap
+//      3. AzureOpenAIEmbeddingSkill: Converts each chunk into a vector
+//
+// FALLBACK: If Document Intelligence endpoint is not configured, falls back to native
+// blob extraction (the original approach). Document Intelligence gives ~20% better
+// extraction quality for complex PDFs with tables, headers, and mixed layouts.
+//
 // IMPORTANT: Index projections (at the bottom) make each chunk a separate search document
 //      instead of storing one giant document. This is the one-to-many pattern.
-// INTERVIEW TIP: "We use skillset index projections with skipIndexingParentDocuments
-// to create one search document per chunk. This gives us fine-grained retrieval."
+// IMPORTANT: Figure/chart extraction is handled by the standalone DocumentIngestionService
+//      API — skillsets cannot extract and store figure images in blob storage.
 // =====================================================================================
 Console.WriteLine("[2/5] Creating AI skillset via REST API...");
 
-var skillsetJson = $$"""
+// Build the skills array based on whether Document Intelligence is configured
+var useDocIntel = !string.IsNullOrEmpty(docIntelEndpoint);
+string extractionSkills;
+
+if (useDocIntel)
 {
-  "name": "{{skillsetName}}",
-  "description": "Agentic RAG skillset: chunk and embed",
-  "skills": [
+    // Document Intelligence Layout skill → SplitSkill on markdown output
+    Console.WriteLine("  → Using Document Intelligence Layout model for extraction");
+    extractionSkills = """
+    {
+      "@odata.type": "#Microsoft.Skills.Util.DocumentIntelligenceLayoutSkill",
+      "name": "doc-intel-layout",
+      "description": "Extract structured markdown using Document Intelligence Layout model",
+      "context": "/document",
+      "outputMode": "concatenated",
+      "markdownHeaderDepth": "h3",
+      "inputs": [{ "name": "file_data", "source": "/document/file_data" }],
+      "outputs": [{ "name": "markdown_document", "targetName": "markdownContent" }]
+    },
+    {
+      "@odata.type": "#Microsoft.Skills.Text.SplitSkill",
+      "name": "text-splitter",
+      "context": "/document",
+      "textSplitMode": "pages",
+      "maximumPageLength": 2000,
+      "pageOverlapLength": 200,
+      "defaultLanguageCode": "en",
+      "inputs": [{ "name": "text", "source": "/document/markdownContent" }],
+      "outputs": [{ "name": "textItems", "targetName": "chunks" }]
+    }
+    """;
+}
+else
+{
+    // Fallback: native blob extraction → SplitSkill on raw content
+    Console.WriteLine("  → Using native blob extraction (no Document Intelligence endpoint configured)");
+    extractionSkills = """
     {
       "@odata.type": "#Microsoft.Skills.Text.SplitSkill",
       "name": "text-splitter",
@@ -109,7 +151,18 @@ var skillsetJson = $$"""
       "defaultLanguageCode": "en",
       "inputs": [{ "name": "text", "source": "/document/content" }],
       "outputs": [{ "name": "textItems", "targetName": "chunks" }]
-    },
+    }
+    """;
+}
+
+var apiKeyField = string.IsNullOrEmpty(openAiKey) ? "" : $"\"apiKey\": \"{openAiKey}\",";
+
+var skillsetJson = $$"""
+{
+  "name": "{{skillsetName}}",
+  "description": "Agentic RAG skillset: Document Intelligence Layout + chunk + embed",
+  "skills": [
+    {{extractionSkills}},
     {
       "@odata.type": "#Microsoft.Skills.Text.AzureOpenAIEmbeddingSkill",
       "name": "embedding-skill",
@@ -118,7 +171,7 @@ var skillsetJson = $$"""
       "deploymentId": "{{embeddingDeployment}}",
       "modelName": "{{embeddingDeployment}}",
       "dimensions": {{embeddingDimensions}},
-      {{(string.IsNullOrEmpty(openAiKey) ? "" : $"\"apiKey\": \"{openAiKey}\",")}}
+      {{apiKeyField}}
       "inputs": [{ "name": "text", "source": "/document/chunks/*" }],
       "outputs": [{ "name": "embedding", "targetName": "content_vector" }]
     }
@@ -166,13 +219,17 @@ Console.WriteLine("  ✓ Skillset created.");
 // STEP 3: SEARCH INDEX — The main index where chunked documents are stored
 // WHY: Azure AI Search needs an index schema defining fields, vector config, and semantic config
 // HOW: Creates fields for chunk_id (key), content (searchable text), content_vector (embedding),
-//      title, document_id, page_number, and metadata_storage_path
+//      title, document_id, page_number, content_type, section_heading, figure_urls,
+//      and metadata_storage_path
+// PRODUCTION FIELDS:
+//   content_type — "text", "table", or "figure_description" (from Document Intelligence)
+//   section_heading — the markdown header this chunk belongs to (structure-aware chunking)
+//   figure_urls — blob URLs for charts/images associated with this chunk
 // VECTOR SEARCH: Uses HNSW (Hierarchical Navigable Small World) algorithm with cosine similarity
-//   — This is the standard approximate nearest neighbor algorithm for vector search
-// SEMANTIC SEARCH: Adds a semantic configuration that tells the reranker which fields
-//   contain the main content and title — used during semantic reranking (L2 scoring)
+// SEMANTIC SEARCH: Adds a semantic configuration for reranking (L2 cross-encoder scoring)
 // INTERVIEW TIP: "The index supports 3-layer hybrid search: BM25 keyword matching,
-// vector similarity via HNSW, and semantic reranking via a cross-encoder model."
+// vector similarity via HNSW, and semantic reranking via a cross-encoder model.
+// It also stores content type and figure URLs for multimodal RAG responses."
 // =====================================================================================
 Console.WriteLine("[3/5] Creating search index...");
 var index = new SearchIndex(indexName)
@@ -180,7 +237,6 @@ var index = new SearchIndex(indexName)
     Fields = new List<SearchField>
     {
         // chunk_id is the primary key — uses "keyword" analyzer for exact-match lookups
-        // (index projections generate chunk IDs like "docId-0", "docId-1", etc.)
         new SearchField("chunk_id", SearchFieldDataType.String)
         {
             IsKey = true,
@@ -198,7 +254,14 @@ var index = new SearchIndex(indexName)
             VectorSearchDimensions = embeddingDimensions,
             VectorSearchProfileName = "vector-profile"
         },
-        new SimpleField("metadata_storage_path", SearchFieldDataType.String) { IsFilterable = true }
+        new SimpleField("metadata_storage_path", SearchFieldDataType.String) { IsFilterable = true },
+        // Production fields for Document Intelligence pipeline
+        new SimpleField("content_type", SearchFieldDataType.String) { IsFilterable = true, IsFacetable = true },
+        new SearchableField("section_heading") { IsFilterable = true },
+        new SimpleField("figure_urls", SearchFieldDataType.Collection(SearchFieldDataType.String)) { IsFilterable = false },
+        // RBAC: minimum role level required to access this chunk.
+        // 1 = employee-visible, 2 = manager-only. Filtered at query time: "min_role_level le {userRole}"
+        new SimpleField("min_role_level", SearchFieldDataType.Int32) { IsFilterable = true, IsFacetable = true }
     },
     VectorSearch = new VectorSearch
     {
@@ -251,6 +314,9 @@ var cacheIndex = new SearchIndex("semantic-cache")
         new SimpleField("answer_json", SearchFieldDataType.String),
         new SimpleField("created_at", SearchFieldDataType.DateTimeOffset) { IsFilterable = true },
         new SimpleField("ttl_minutes", SearchFieldDataType.Int32)
+        // RBAC: role level of the user who triggered this cache entry.
+        // Cache is scoped by role to prevent cross-role cache leakage.
+        ,new SimpleField("role_level", SearchFieldDataType.Int32) { IsFilterable = true }
     },
     VectorSearch = new VectorSearch
     {

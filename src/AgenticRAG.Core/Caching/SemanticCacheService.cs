@@ -64,12 +64,23 @@ public class SemanticCacheService
     // Returns null on cache miss OR on any error (graceful degradation)
     public async Task<AgentResponse?> TryGetCachedAnswerAsync(string question)
     {
+        var (answer, _) = await TryGetCachedAnswerWithVectorAsync(question);
+        return answer;
+    }
+
+    // ── TRY TO FIND A CACHED ANSWER + RETURN THE QUESTION VECTOR ──
+    // Same as TryGetCachedAnswerAsync but also returns the pre-computed question vector.
+    // The orchestrator reuses this vector for input guardrails and cache write — avoids
+    // re-embedding the same question 3 times per request (~$0.00004 savings).
+    public async Task<(AgentResponse? Answer, float[]? QuestionVector)> TryGetCachedAnswerWithVectorAsync(string question)
+    {
         try
         {
             // Step 1: Embed the question into a 512-dimensional vector
             var options = new EmbeddingGenerationOptions { Dimensions = _dimensions };
             var embedding = await _embeddingClient.GenerateEmbeddingAsync(question, options);
             var vector = embedding.Value.ToFloats();
+            var vectorArray = vector.ToArray();
 
             // Step 2: Search the cache index for the most similar cached question
             var searchOptions = new SearchOptions
@@ -82,12 +93,14 @@ public class SemanticCacheService
                         new VectorizedQuery(vector)
                         {
                             KNearestNeighborsCount = 1,
-                            Fields = { "question_vector" }
+                            Fields = { "question_vector" }  // The vector field in the cache index that stores embedded questions (512d)
                         }
                     }
                 },
-                // TTL filter: only return entries newer than CacheTtlMinutes
-                Filter = $"created_at ge {DateTimeOffset.UtcNow.AddMinutes(-_settings.CacheTtlMinutes):O}",
+                // TTL filter + RBAC scope: only return cache entries from same role level
+                // and newer than CacheTtlMinutes. This prevents cross-role cache leakage
+                // (manager's cached answer must not be served to employee and vice versa).
+                Filter = $"created_at ge {DateTimeOffset.UtcNow.AddMinutes(-_settings.CacheTtlMinutes):O} and role_level eq {AccessContext.CurrentRoleLevel}",
                 Select = { "answer_json", "question_text" }
             };
 
@@ -98,20 +111,20 @@ public class SemanticCacheService
             {
                 if ((result.Score ?? 0) >= _settings.SemanticCacheThreshold)
                 {
-                    // Cache HIT — deserialize the stored answer and return it
+                    // Cache HIT — deserialize the stored answer and return it (vector still returned for reuse)
                     var json = result.Document.GetString("answer_json");
-                    return JsonSerializer.Deserialize<AgentResponse>(json);
+                    return (JsonSerializer.Deserialize<AgentResponse>(json), vectorArray);
                 }
             }
 
-            // Cache MISS — no similar enough question found
-            return null;
+            // Cache MISS — no similar enough question found, but return the vector for downstream reuse
+            return (null, vectorArray);
         }
         catch (Exception ex)
         {
             // Cache is an optimization — failure = cache miss, NOT a crash
             Console.WriteLine($"[SemanticCache] Cache lookup failed (degrading to cache miss): {ex.Message}");
-            return null;
+            return (null, null);
         }
     }
 
@@ -120,21 +133,43 @@ public class SemanticCacheService
     // Failure is logged but NEVER prevents the answer from being returned to the user
     public async Task CacheAnswerAsync(string question, AgentResponse answer)
     {
+        // No pre-computed vector — embed from scratch
+        await CacheAnswerAsync(question, answer, questionVector: null);
+    }
+
+    // ── STORE A NEW ANSWER IN THE CACHE (with pre-computed vector) ──
+    // Overload that accepts a pre-computed question vector from the pipeline.
+    // When the orchestrator already embedded the question (for cache lookup), it passes
+    // the same vector here — avoids a redundant embedding call (~$0.00002 saved).
+    public async Task CacheAnswerAsync(string question, AgentResponse answer, float[]? questionVector)
+    {
         try
         {
-            // Embed the question (same 512d model used for lookups)
-            var options = new EmbeddingGenerationOptions { Dimensions = _dimensions };
-            var embedding = await _embeddingClient.GenerateEmbeddingAsync(question, options);
+            // Use pre-computed vector if available, otherwise embed fresh
+            float[] vector;
+            if (questionVector != null)
+            {
+                vector = questionVector;
+            }
+            else
+            {
+                var options = new EmbeddingGenerationOptions { Dimensions = _dimensions };
+                var embedding = await _embeddingClient.GenerateEmbeddingAsync(question, options);
+                vector = embedding.Value.ToFloats().ToArray();
+            }
 
             // Build the cache document with all required fields
             var cacheDoc = new
             {
                 cache_id = Guid.NewGuid().ToString("N"),              // Unique ID for this cache entry
-                question_vector = embedding.Value.ToFloats().ToArray(), // 512d vector for similarity search
+                question_vector = vector,                              // 512d vector for similarity search
                 question_text = question,                               // Original question text (for debugging)
                 answer_json = JsonSerializer.Serialize(answer),         // Full serialized AgentResponse
                 created_at = DateTimeOffset.UtcNow,                    // When this was cached (for TTL)
-                ttl_minutes = _settings.CacheTtlMinutes                // How long this entry is valid
+                ttl_minutes = _settings.CacheTtlMinutes,               // How long this entry is valid
+                // RBAC: store the user's role level so cache lookups are scoped.
+                // Employee cache entries won't be served to managers and vice versa.
+                role_level = AccessContext.CurrentRoleLevel
             };
 
             // MergeOrUpload: creates new doc or updates existing one

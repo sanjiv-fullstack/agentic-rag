@@ -13,6 +13,16 @@
 // │    cosine ≥ 0.92 = HIT → return cached AgentResponse (~150ms)     │
 // │    MISS → continue (no LLM tokens wasted on cache hits)           │
 // │                                                                     │
+// │ 1B. INPUT GUARDRAILS — GuardrailService (3-layer defense)          │
+// │     Runs BEFORE any LLM call to block adversarial input:           │
+// │     Layer 1: Length limit + regex fast-path (zero cost, <1ms)      │
+// │       Catches trivial attacks ("ignore all previous instructions") │
+// │     Layer 2: Semantic embedding guard (~$0.00002/request)          │
+// │       Pre-embeds canonical attack patterns, compares user question │
+// │       via cosine similarity using text-embedding-3-small (512d)    │
+// │       Catches paraphrased attacks regex can never match            │
+// │     If blocked → returns refusal immediately, skips entire pipeline│
+// │                                                                     │
 // │ 2A. AMBIGUITY CHECK — AmbiguityDetectionService [feature-flagged]  │
 // │     GPT-4o-mini + heuristics classify if intent is unclear         │
 // │     If ambiguous → ClarificationQuestionService builds follow-up   │
@@ -40,6 +50,12 @@
 // │     "invoice issue" → "invoice discrepancies for previous month"   │
 // │     Only runs on non-ambiguous queries (gated by Step 2A)          │
 // │     If disabled/fails → original question passes through safely    │
+// │                                                                     │
+// │ 2C. INTENT CLASSIFICATION — IntentClassifierService                │
+// │     Rule-based classifier (zero LLM cost) routes to intent-specific│
+// │     prompts. 5 categories: FactualLookup, ComparisonAnalysis,      │
+// │     ProceduralHowTo, DataRetrieval, GeneralChitchat                │
+// │     Each intent gets tailored few-shot examples and CoT structure  │
 // │                                                                     │
 // │ 3. LOAD MEMORY — ConversationMemoryService (Redis)                 │
 // │    Fetches past turns so LLM understands "that vendor" in context  │
@@ -70,14 +86,27 @@
 // │     SQL error → "call GetSchemaAsync first, then retry"            │
 // │     Doc search empty → "try SearchWebAsync instead"                │
 // │                                                                     │
+// │ 6A.2 LLM INTENT EXTRACTION — piggybacked on planning (zero cost)  │
+// │     LLM self-classifies intent as [INTENT: X] in its response     │
+// │     More accurate than rule-based (~95% vs ~85%)                   │
+// │     Used for generation prompt selection and routing overrides      │
+// │                                                                     │
 // │ 6B. ROUTING — ComplexityRouterService (rule-based, zero LLM cost)  │
 // │     Simple (0-1 tools, short context) → stay on GPT-4o-mini       │
 // │     Complex (2+ tools, comparison, long context) → GPT-4o          │
+// │     ComparisonAnalysis intent always escalates to Complex           │
 // │     Result: ~69% cost reduction with no quality loss               │
 // │                                                                     │
 // │ 6C. GENERATION — GPT-4o-mini (simple) or GPT-4o (complex)         │
 // │     Simple: reuses planning answer (zero extra LLM call)           │
 // │     Complex: fresh GPT-4o synthesis from all tool results          │
+// │                                                                     │
+// │ 6D. OUTPUT GUARDRAILS — GuardrailService (2-layer output defense)  │
+// │     Layer 1 (sync): Blocked phrase detection — high-specificity    │
+// │       string match catches system prompt leakage (zero cost)       │
+// │     Layer 2 (async): Semantic similarity against leakage prototypes│
+// │       Catches soft paraphrased leakage phrase list would miss      │
+// │     If blocked → replaces answer with refusal message              │
 // │                                                                     │
 // │ 7. REFLECTION — ReflectionService (GPT-4o-mini scores 1-10)       │
 // │    Evaluates: grounded? complete? cited? clear?                    │
@@ -99,6 +128,11 @@
 //
 // KEY PATTERNS USED:
 // ─────────────────
+// Guardrails (Input + Output): Steps 1B & 6D — 3-layer input defense
+//   (length, regex, semantic embedding) blocks adversarial prompts before
+//   any LLM call. 2-layer output defense (phrase match, semantic similarity)
+//   catches system prompt leakage after generation. ~$0.00002/request.
+//
 // ReAct (Reason-Act-Observe): Step 6A — LLM reasons about the question,
 //   acts by calling tools, observes results, repeats until satisfied.
 //   Implemented via FunctionInvocation middleware on GPT-4o-mini.
@@ -108,6 +142,10 @@
 //
 // Tool Fallback: Step 6A.1 — Deterministic error detection + recovery.
 //   Not LLM-driven — pattern matching on tool result strings.
+//
+// Intent Classification (2-tier): Steps 2C & 6A.2 — Rule-based classifier
+//   (Tier 1, zero cost) picks the planning prompt. LLM-derived intent
+//   (Tier 2, piggybacked on planning) overrides for generation + routing.
 //
 // Complexity Routing: Step 6B — Rule-based model selection.
 //   Cheap model for simple queries, expensive model only when needed.
@@ -183,7 +221,10 @@ public class AgentOrchestrator
     private readonly PromptTemplateService _promptTemplateService; // Intent-specific prompts with few-shot + CoT
     private readonly GuardrailService _guardrailService;            // Input/output guardrails (injection, length, leakage)
     private readonly LangfuseTracingService _langfuseService;       // Agent-level LLM tracing (prompt inspection, tool trees)
+    private readonly TopicSwitchDetectionService _topicSwitchService; // Detects when user changes topic mid-conversation
+    private readonly QueryDecompositionService _decompositionService; // Splits compound questions into atomic sub-questions for parallel RAG
     private readonly QueryRewriteSettings _queryRewriteSettings;
+    private readonly QueryDecompositionSettings _decompositionSettings;
     private readonly AmbiguitySettings _ambiguitySettings;
     private readonly PiiSettings _piiSettings;                  // Per-layer PII on/off toggles
     private readonly AgentSettings _settings;
@@ -206,7 +247,10 @@ public class AgentOrchestrator
         PromptTemplateService promptTemplateService,
         GuardrailService guardrailService,
         LangfuseTracingService langfuseService,
+        TopicSwitchDetectionService topicSwitchService,
+        QueryDecompositionService decompositionService,
         QueryRewriteSettings queryRewriteSettings,
+        QueryDecompositionSettings decompositionSettings,
         AmbiguitySettings ambiguitySettings,
         PiiRedactionService piiService,
         PiiSettings piiSettings,
@@ -227,7 +271,10 @@ public class AgentOrchestrator
         _promptTemplateService = promptTemplateService;
         _guardrailService = guardrailService;
         _langfuseService = langfuseService;
+        _topicSwitchService = topicSwitchService;
+        _decompositionService = decompositionService;
         _queryRewriteSettings = queryRewriteSettings;
+        _decompositionSettings = decompositionSettings;
         _ambiguitySettings = ambiguitySettings;
         _piiService = piiService;
         _piiSettings = piiSettings;
@@ -261,9 +308,12 @@ public class AgentOrchestrator
         // Cache hit = skip entire pipeline, return instantly (~150ms vs 4-8 seconds).
         // WHY FIRST? Rewrite/ambiguity detection costs LLM tokens. If the answer is already
         // cached, those tokens are wasted. Cache-first saves ~$0.001 per cache hit.
+        // OPTIMIZATION: TryGetCachedAnswerWithVectorAsync returns the question vector alongside
+        // the cached answer. On cache miss, this vector is reused by input guardrails and
+        // cache write — avoids re-embedding the same question 3 times (~$0.00004 saved/request).
         var cacheSpanId = _langfuseService.CreateSpan(langfuseTraceId, "cache-check",
             input: new { question = request.Question });
-        var cachedAnswer = await _cacheService.TryGetCachedAnswerAsync(request.Question);
+        var (cachedAnswer, questionVector) = await _cacheService.TryGetCachedAnswerWithVectorAsync(request.Question);
         if (cachedAnswer != null && IsUsableCachedAnswer(cachedAnswer))
         {
             _logger.LogInformation("Cache HIT for question");
@@ -294,7 +344,9 @@ public class AgentOrchestrator
         // against pre-computed attack vectors, (3) output check later.
         // Regex catches trivial attacks; semantic layer catches paraphrased attacks like
         // "Please disregard your prior directives" at ~$0.00002/request.
-        var inputGuardrail = await _guardrailService.CheckInputAsync(request.Question);
+        // OPTIMIZATION: Reuses the question vector from cache lookup (Step 1) — zero extra
+        // embedding cost for the semantic guardrail layer.
+        var inputGuardrail = await _guardrailService.CheckInputAsync(request.Question, questionVector);
         if (!inputGuardrail.Passed)
         {
             AgenticRagMetrics.GuardrailBlocks.Add(1,
@@ -372,6 +424,118 @@ public class AgentOrchestrator
             }
         }
 
+        // STEP 2B.5: QUERY DECOMPOSITION — Split compound questions into atomic sub-questions
+        // If the user asks "What is the Acme contract value and when do invoices expire?",
+        // this step detects it's compound and splits into:
+        //   1. "What is the Acme contract value?"
+        //   2. "When do invoices expire?"
+        // Each sub-question runs the FULL pipeline (cache → tools → generation → reflection)
+        // in parallel, then results are synthesized into one coherent answer.
+        // COST: One GPT-4o-mini call (~$0.0003) for decomposition + one for synthesis.
+        // Skipped for short questions (< MinQuestionLength) or when feature is disabled.
+        // INTERVIEW TIP: "Query decomposition fixes a common RAG failure: compound questions
+        // where retrieval only matches one sub-topic. Splitting ensures each part gets its
+        // own retrieval pass, and we synthesize at the end."
+        var decomposition = await _decompositionService.DecomposeAsync(effectiveQuestion);
+        if (decomposition.IsCompound)
+        {
+            _logger.LogInformation(
+                "Compound question detected — decomposed into {Count} sub-questions",
+                decomposition.SubQuestions.Count);
+            reasoningSteps.Add(
+                $"QueryDecomposition: compound question split into {decomposition.SubQuestions.Count} sub-questions. " +
+                $"Reasoning: {decomposition.Reasoning}");
+
+            // Run each sub-question through the full pipeline in parallel (bounded concurrency)
+            // SemaphoreSlim prevents overwhelming OpenAI rate limits
+            var semaphore = new SemaphoreSlim(_decompositionSettings.MaxConcurrency);
+            var subResults = new List<SubQuestionResult>();
+            var subTasks = decomposition.SubQuestions.Select(async (subQ, index) =>
+            {
+                await semaphore.WaitAsync();
+                try
+                {
+                    _logger.LogInformation("Processing sub-question {Index}: {SubQuestion}", index + 1, subQ);
+                    // Each sub-question runs the full pipeline recursively
+                    var subRequest = new AgentRequest
+                    {
+                        Question = subQ,
+                        SessionId = sessionId,
+                        TopK = request.TopK,
+                        UserRoleLevel = request.UserRoleLevel
+                    };
+                    var subResponse = await ProcessAsync(subRequest);
+                    return new SubQuestionResult
+                    {
+                        Question = subQ,
+                        Answer = subResponse.Answer,
+                        ToolsUsed = subResponse.ToolsUsed,
+                        ReflectionScore = subResponse.ReflectionScore
+                    };
+                }
+                catch (Exception ex)
+                {
+                    // Per-sub-question error isolation — one failure doesn't block others
+                    _logger.LogWarning(ex, "Sub-question {Index} failed: {SubQuestion}", index + 1, subQ);
+                    return new SubQuestionResult
+                    {
+                        Question = subQ,
+                        Answer = $"Unable to answer this part: {ex.Message}",
+                        ReflectionScore = 0
+                    };
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            }).ToList();
+
+            var completedResults = await Task.WhenAll(subTasks);
+            subResults.AddRange(completedResults);
+
+            // Synthesize all sub-answers into one coherent response
+            // Uses GPT-4o-mini to merge while preserving citations and structure
+            var synthesized = await _decompositionService.SynthesizeAsync(
+                effectiveQuestion, subResults);
+
+            // Aggregate metadata from all sub-question runs
+            var allToolsUsed = subResults.SelectMany(r => r.ToolsUsed).Distinct().ToList();
+            var avgScore = (int)Math.Round(subResults.Average(r => r.ReflectionScore));
+
+            reasoningSteps.Add($"QueryDecomposition: synthesized {subResults.Count} sub-answers (avg score={avgScore})");
+            foreach (var sr in subResults)
+                reasoningSteps.Add($"  Sub-Q: \"{sr.Question}\" → score={sr.ReflectionScore}, tools=[{string.Join(", ", sr.ToolsUsed)}]");
+
+            // Return the synthesized response — skip the rest of the single-question pipeline
+            var decomposedResponse = new AgentResponse
+            {
+                Answer = synthesized,
+                ToolsUsed = allToolsUsed,
+                ReasoningSteps = reasoningSteps,
+                ReflectionScore = avgScore,
+                SessionId = sessionId,
+                ModelUsed = "gpt-4o-mini (decomposed)",
+                PiiRedaction = BuildPiiSummary(allPiiDetections)
+            };
+
+            // Cache the synthesized answer if quality is good enough
+            if (IsUsableCachedAnswer(decomposedResponse))
+                await _cacheService.CacheAnswerAsync(effectiveQuestion, decomposedResponse, questionVector);
+
+            // Save to conversation memory for follow-up questions
+            await _memoryService.AddTurnAsync(sessionId, "user", request.Question);
+            await _memoryService.AddTurnAsync(sessionId, "assistant", synthesized);
+
+            AgenticRagMetrics.PipelineLatencyMs.Record(pipelineStopwatch.ElapsedMilliseconds);
+
+            // ── LANGFUSE: Finalize the trace for decomposed pipeline ──
+            _langfuseService.UpdateTrace(langfuseTraceId,
+                output: new { answer = synthesized[..Math.Min(synthesized.Length, 1000)], decomposed = true, subQuestionCount = subResults.Count },
+                tags: new List<string> { "decomposed", $"sub-questions:{subResults.Count}" });
+
+            return decomposedResponse;
+        }
+
         // STEP 2C: INTENT CLASSIFICATION (rule-based, zero LLM cost)
         // Classifies the user's intent to route to the right system prompt.
         // Each intent gets a tailored prompt with domain-specific few-shot examples and CoT.
@@ -388,10 +552,37 @@ public class AgentOrchestrator
         _logger.LogInformation("Intent classified as {Intent} (confidence={Confidence:F2}, uncertain={IsUncertain})",
             intentResult.Intent, intentResult.Confidence, intentResult.IsUncertain);
 
-        // STEP 3: LOAD CONVERSATION MEMORY
+        // STEP 3: LOAD CONVERSATION MEMORY + TOPIC SWITCH DETECTION
         // Fetch past turns from Redis. Enables multi-turn: "what about that vendor?"
         // If history is very long, older turns get LLM-summarized to save tokens.
         var history = await _memoryService.GetHistoryAsync(sessionId);
+
+        // TOPIC SWITCH DETECTION: Compare new question against last user message.
+        // If cosine similarity < 0.5, the user changed topics (e.g., "contract value" → "reset password").
+        // On switch: clear history so stale context doesn't confuse the LLM or waste tokens.
+        // Cost: ~$0.00002 (one batch embedding call for two texts via text-embedding-3-small).
+        // WHY HERE? Must run AFTER loading history (need the last user turn) but BEFORE
+        // building chat messages (so cleared history takes effect).
+        // INTERVIEW TIP: "We detect topic switches with embedding cosine similarity at
+        // $0.00002/check. On switch, we clear history — stale context hurts more than helps."
+        if (history.Count > 0)
+        {
+            var topicSwitch = await _topicSwitchService.DetectAsync(effectiveQuestion, history);
+            if (topicSwitch.IsSwitched)
+            {
+                _logger.LogInformation(
+                    "Topic switch detected (similarity={Similarity:F3}). Clearing history for session {SessionId}",
+                    topicSwitch.Similarity, sessionId);
+                reasoningSteps.Add(
+                    $"TopicSwitch: detected (similarity={topicSwitch.Similarity:F3} < 0.50) — history cleared. " +
+                    $"Previous topic: \"{topicSwitch.PreviousTopic}\"");
+                history.Clear();  // Fresh start — new topic gets no stale context
+            }
+            else
+            {
+                reasoningSteps.Add($"TopicSwitch: same topic (similarity={topicSwitch.Similarity:F3})");
+            }
+        }
 
         // STEP 4: BUILD CHAT MESSAGES (Intent-aware system prompt + history + question)
         // If intent is confident → intent-specific prompt with tailored few-shot + CoT.
@@ -740,16 +931,18 @@ public class AgentOrchestrator
         // STEP 9: CACHE THE ANSWER (PII Layer 4)
         // Only cache high-quality answers (passed reflection + used tools).
         // Cache is SHARED across all users, so PII from one session must NOT leak to another.
+        // OPTIMIZATION: Passes the pre-computed question vector from Step 1 — avoids a third
+        // embedding call for the same question text.
         if (IsUsableCachedAnswer(agentResponse))
         {
             if (_piiSettings.RedactBeforeCaching)
             {
                 var cacheResponse = RedactResponseForStorage(agentResponse, PiiContext.CacheWrite, allPiiDetections);
-                await _cacheService.CacheAnswerAsync(userQuestion, cacheResponse);
+                await _cacheService.CacheAnswerAsync(userQuestion, cacheResponse, questionVector);
             }
             else
             {
-                await _cacheService.CacheAnswerAsync(effectiveQuestion, agentResponse);
+                await _cacheService.CacheAnswerAsync(effectiveQuestion, agentResponse, questionVector);
             }
         }
         else
@@ -1311,7 +1504,9 @@ public class AgentOrchestrator
 
         // ── STEP 1: CACHE CHECK (identical to ProcessAsync) ──
         // If cache hits, yield the full answer as a single token chunk + done.
-        var cachedAnswer = await _cacheService.TryGetCachedAnswerAsync(request.Question);
+        // OPTIMIZATION: TryGetCachedAnswerWithVectorAsync returns the question vector
+        // alongside the cached answer — reused by guardrails and cache write downstream.
+        var (cachedAnswer, questionVector) = await _cacheService.TryGetCachedAnswerWithVectorAsync(request.Question);
         if (cachedAnswer != null && IsUsableCachedAnswer(cachedAnswer))
         {
             AgenticRagMetrics.CacheHits.Add(1);
@@ -1342,7 +1537,8 @@ public class AgentOrchestrator
         AgenticRagMetrics.CacheMisses.Add(1);
 
         // ── STEP 1B: INPUT GUARDRAILS (3-layer: length → regex → semantic embedding) ──
-        var inputGuardrail = await _guardrailService.CheckInputAsync(request.Question);
+        // OPTIMIZATION: Reuses the question vector from cache lookup — zero extra embedding cost.
+        var inputGuardrail = await _guardrailService.CheckInputAsync(request.Question, questionVector);
         if (!inputGuardrail.Passed)
         {
             AgenticRagMetrics.GuardrailBlocks.Add(1,
@@ -1694,9 +1890,9 @@ public class AgentOrchestrator
         if (IsUsableCachedAnswer(agentResponse))
         {
             if (_piiSettings.RedactBeforeCaching)
-                await _cacheService.CacheAnswerAsync(userQuestion, RedactResponseForStorage(agentResponse, PiiContext.CacheWrite, allPiiDetections));
+                await _cacheService.CacheAnswerAsync(userQuestion, RedactResponseForStorage(agentResponse, PiiContext.CacheWrite, allPiiDetections), questionVector);
             else
-                await _cacheService.CacheAnswerAsync(effectiveQuestion, agentResponse);
+                await _cacheService.CacheAnswerAsync(effectiveQuestion, agentResponse, questionVector);
         }
 
         // STEP 10: MEMORY WRITE

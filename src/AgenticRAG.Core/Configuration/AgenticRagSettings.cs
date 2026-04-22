@@ -105,6 +105,32 @@ public class AmbiguitySettings
     public bool AllowFreeText { get; set; } = true;
 }
 
+// =====================================================================================
+// QueryDecompositionSettings — Controls compound question decomposition
+// =====================================================================================
+// WHAT IT DOES:
+// Splits compound multi-part questions ("What is X and what is Y?") into atomic
+// sub-questions, runs each through the full RAG pipeline in parallel, then synthesizes
+// the individual answers into one coherent response.
+//
+// DIFFERS FROM BATCH: Batch = N independent questions from the user. Decomposition = 1
+// compound question that the LLM splits into N related sub-questions + synthesis.
+//
+// COST: One GPT-4o-mini call (~$0.0003) to detect + split, one more for synthesis.
+// Skipped entirely for short/simple questions (MinQuestionLength threshold).
+//
+// INTERVIEW TIP: "Query decomposition solves a common RAG failure mode: compound questions
+// where retrieval only matches one sub-topic. By splitting into atomic sub-questions,
+// each gets its own retrieval pass, and we synthesize the full answer at the end."
+// =====================================================================================
+public class QueryDecompositionSettings
+{
+    public bool Enabled { get; set; } = false;              // Feature flag (off by default — no cost if disabled)
+    public int MaxSubQuestions { get; set; } = 5;           // Safety cap — prevents runaway parallelism
+    public int MinQuestionLength { get; set; } = 50;        // Skip decomposition for short/simple questions
+    public int MaxConcurrency { get; set; } = 3;            // How many sub-questions run in parallel (bounded by SemaphoreSlim)
+}
+
 // Google Web Search — for questions that need public internet data
 public class GoogleWebSearchSettings
 {
@@ -203,6 +229,47 @@ public class PiiSettings
         }
         return parsed;
     }
+}
+
+// =====================================================================================
+// DocumentIntelligenceSettings — Azure Document Intelligence pipeline configuration
+// =====================================================================================
+//
+// WHAT IS THIS?
+// Configuration for the production-grade Document Intelligence ingestion pipeline.
+// Controls the Layout model, chunking parameters, figure extraction limits, and
+// batch sizes for embedding and indexing.
+//
+// TWO PIPELINES:
+// - Skillset pipeline: Uses this endpoint for the DocumentIntelligenceLayoutSkill
+// - Standalone pipeline: Uses the SDK client with these settings for full control
+//
+// INTERVIEW TIP: "We use Document Intelligence Layout model for production ingestion.
+// It extracts structured markdown with tables, section headers, and figures — giving
+// us structure-aware chunking instead of blind character-count splits."
+// =====================================================================================
+public class DocumentIntelligenceSettings
+{
+    /// <summary>Azure Document Intelligence endpoint (e.g., https://docintel-xxx.cognitiveservices.azure.com/).</summary>
+    public string Endpoint { get; set; } = "";
+
+    /// <summary>Maximum characters per chunk. Sections larger than this are split with overlap.</summary>
+    public int MaxChunkSize { get; set; } = 2000;
+
+    /// <summary>Character overlap between consecutive chunks to preserve boundary context.</summary>
+    public int ChunkOverlap { get; set; } = 200;
+
+    /// <summary>Document Intelligence model ID. "prebuilt-layout" supports text, tables, and figures.</summary>
+    public string ModelId { get; set; } = "prebuilt-layout";
+
+    /// <summary>Maximum figures to extract per document (prevents runaway blob storage usage).</summary>
+    public int MaxFiguresPerDocument { get; set; } = 50;
+
+    /// <summary>Batch size for embedding generation (controls Azure OpenAI rate limit usage).</summary>
+    public int EmbeddingBatchSize { get; set; } = 16;
+
+    /// <summary>Batch size for Azure AI Search indexing (max 1000 per API call).</summary>
+    public int IndexBatchSize { get; set; } = 100;
 }
 
 // =====================================================================================

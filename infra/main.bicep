@@ -177,13 +177,15 @@ resource imagesContainer 'Microsoft.Storage/storageAccounts/blobServices/contain
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 5. Document Intelligence (Free tier)
-// ═══════════════════════════════════════════════════════════════
+// 5. Document Intelligence (Standard tier for production ingestion pipeline)
+//    Supports: prebuilt-layout model, figure extraction, table extraction,
+//    structure-aware markdown output, and high-volume processing
+// ═══════════════════════════════════════════════════════════
 resource docIntel 'Microsoft.CognitiveServices/accounts@2024-04-01-preview' = {
   name: docIntelName
   location: location
   kind: 'FormRecognizer'
-  sku: { name: 'F0' }
+  sku: { name: 'S0' }
   properties: {
     customSubDomainName: docIntelName
     publicNetworkAccess: 'Enabled'
@@ -294,6 +296,7 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
         { name: 'Cors__AllowedOrigins__0', value: 'https://${staticWebApp.properties.defaultHostname}' }
         { name: 'Cors__AllowedOrigins__1', value: 'http://localhost:3000' }
+        { name: 'DocumentIntelligence__Endpoint', value: 'https://${docIntel.name}.cognitiveservices.azure.com/' }
       ]
       cors: {
         allowedOrigins: [
@@ -371,6 +374,17 @@ resource kvRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' =
   properties: {
     principalId: webApp.identity.principalId
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Cognitive Services User (for Document Intelligence)
+resource docIntelRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(webApp.id, docIntel.id, 'a97b65f3-24c7-4388-baec-2e87135dc908')
+  scope: docIntel
+  properties: {
+    principalId: webApp.identity.principalId
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908')
     principalType: 'ServicePrincipal'
   }
 }

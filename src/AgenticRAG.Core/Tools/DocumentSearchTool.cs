@@ -74,6 +74,11 @@ public class DocumentSearchTool
         var options = new SearchOptions
         {
             Size = topK,
+            // RBAC: server-side filter based on authenticated user's role level.
+            // Employee (1) → "min_role_level le 1" → sees only employee chunks.
+            // Manager  (2) → "min_role_level le 2" → sees employee + manager chunks.
+            // This filter is enforced by Azure AI Search BEFORE results are returned.
+            Filter = AccessContext.BuildSearchFilter(),
             QueryType = SearchQueryType.Semantic,  // Enables semantic reranking (Layer 3)
             SemanticSearch = new SemanticSearchOptions
             {

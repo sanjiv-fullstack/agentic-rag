@@ -20,10 +20,12 @@
 // All RAG logic is in the Orchestrator, making it testable without HTTP concerns."
 // =====================================================================================
 using AgenticRAG.Core.Agents;
+using AgenticRAG.Core.Configuration;
 using AgenticRAG.Core.Models;
 using AgenticRAG.Core.Observability;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
+using System.Threading.Channels;
 
 namespace AgenticRAG.Api.Controllers;
 
@@ -49,6 +51,12 @@ public class AgentController : ControllerBase
         // Basic validation — the question is the only required field
         if (string.IsNullOrWhiteSpace(request.Question))
             return BadRequest("Question is required.");
+
+        // RBAC: Set the user's role level for this request.
+        // In production, extract from JWT claims: User.FindFirst(ClaimTypes.Role)
+        // For now, the client sends it in the request body (default 1 = employee).
+        // AccessContext uses AsyncLocal — safe for concurrent requests.
+        AccessContext.CurrentRoleLevel = request.UserRoleLevel;
 
         // Log only first 100 chars to avoid PII leaking into logs
         _logger.LogInformation("Received question: {Question}", request.Question[..Math.Min(100, request.Question.Length)]);
@@ -142,6 +150,10 @@ public class AgentController : ControllerBase
             return;
         }
 
+        // RBAC: Set the user's role level for this streaming request.
+        // Same pattern as /ask — flows via AsyncLocal to DocumentSearchTool and SemanticCacheService.
+        AccessContext.CurrentRoleLevel = request.UserRoleLevel;
+
         // Set SSE headers — must be done BEFORE writing any data
         Response.ContentType = "text/event-stream";
         Response.Headers["Cache-Control"] = "no-cache";
@@ -182,5 +194,154 @@ public class AgentController : ControllerBase
             await Response.WriteAsync($"data: {errorChunk}\n\n", cancellationToken);
             await Response.Body.FlushAsync(cancellationToken);
         }
+    }
+
+    // =====================================================================================
+    // POST /api/agent/ask/batch — PARALLEL BATCH endpoint using SSE + Channel<T>
+    // =====================================================================================
+    //
+    // WHY THIS EXISTS:
+    // Users may paste 50-200 questions at once (e.g., from a spreadsheet or eval run).
+    // Sequential processing would take N × 4s. This endpoint runs questions in bounded
+    // parallel (SemaphoreSlim) and streams results via SSE as each one completes.
+    //
+    // ARCHITECTURE (Producer-Consumer with Channel<T>):
+    //
+    //   Questions [1..N]
+    //        │
+    //   SemaphoreSlim(MaxConcurrency)  ← only N questions fly concurrently
+    //        │
+    //        ├── Q1 → ProcessAsync → Channel.Writer.WriteAsync → SSE
+    //        ├── Q2 → ProcessAsync → Channel.Writer.WriteAsync → SSE
+    //        ├── Q3 → ProcessAsync → Channel.Writer.WriteAsync → SSE
+    //        │
+    //        └── Q4..200 wait here until a semaphore slot frees
+    //
+    // WHY Channel<T> INSTEAD OF Task.WhenEach:
+    // - Task.WhenEach requires .NET 9 — this project targets .NET 8
+    // - Channel provides backpressure: if the client is slow to read SSE events,
+    //   producers pause (BoundedChannelFullMode.Wait) instead of unbounded memory growth
+    // - SingleReader = true enables lock-free fast path in the consumer loop
+    //
+    // ERROR ISOLATION:
+    // Each question is try/caught independently. If Q3 throws, Q1/Q2/Q4..N still succeed.
+    // Failed questions get an AgentResponse with the error message — the batch never aborts.
+    //
+    // INTERVIEW TIP: "We use a Channel<T> producer-consumer pattern for batch streaming.
+    // SemaphoreSlim bounds concurrency, Channel provides backpressure, and results stream
+    // via SSE as they complete — the user sees real-time progress on a 200-question batch."
+    // =====================================================================================
+    [HttpPost("ask/batch")]
+    public async Task BatchAsk([FromBody] BatchRequest request, CancellationToken cancellationToken)
+    {
+        // ── VALIDATE: 1-200 questions allowed ──
+        if (request.Questions is not { Count: > 0 and <= 200 })
+        {
+            Response.StatusCode = 400;
+            await Response.WriteAsync("Provide 1-200 questions.");
+            return;
+        }
+
+        // ── SSE HEADERS: must be set BEFORE writing any data ──
+        Response.ContentType = "text/event-stream";
+        Response.Headers["Cache-Control"] = "no-cache";
+        Response.Headers["X-Accel-Buffering"] = "no";  // Disable nginx buffering
+
+        // ── RBAC: set role level once for the entire batch ──
+        // AccessContext uses AsyncLocal — each parallel task inherits this value.
+        AccessContext.CurrentRoleLevel = request.UserRoleLevel;
+
+        int total = request.Questions.Count;
+        // Clamp concurrency to [1, 10] — too high risks OpenAI TPM rate limits
+        int concurrency = Math.Clamp(request.MaxConcurrency ?? 5, 1, 10);
+
+        _logger.LogInformation("Batch request: {Total} questions, concurrency={Concurrency}",
+            total, concurrency);
+
+        // ── CHANNEL: thread-safe pipe between parallel producers and SSE consumer ──
+        // BoundedCapacity = 2x concurrency: enough buffer to keep producers busy
+        // without unbounded memory growth if the client reads slowly.
+        var channel = Channel.CreateBounded<BatchProgressChunk>(
+            new BoundedChannelOptions(concurrency * 2)
+            {
+                FullMode = BoundedChannelFullMode.Wait,      // backpressure: slow down producers
+                SingleReader = true,                          // one SSE consumer = lock-free fast path
+                AllowSynchronousContinuations = false          // prevent producer from blocking on Write
+            });
+
+        // ── SEMAPHORE: bounds how many ProcessAsync calls run simultaneously ──
+        var semaphore = new SemaphoreSlim(concurrency);
+        int completed = 0;
+
+        // ── PRODUCER TASK: launch all questions, bounded by semaphore ──
+        // Each question awaits a semaphore slot, processes independently, and writes
+        // its result to the channel. Individual failures are caught and wrapped as
+        // error responses — they never abort the whole batch.
+        var producer = Task.Run(async () =>
+        {
+            var tasks = request.Questions.Select(async (question, index) =>
+            {
+                await semaphore.WaitAsync(cancellationToken);
+                try
+                {
+                    var agentRequest = new AgentRequest
+                    {
+                        Question = question,
+                        TopK = request.TopK,
+                        UserRoleLevel = request.UserRoleLevel
+                        // No SessionId — each batch question is independent (no multi-turn)
+                    };
+
+                    AgentResponse response;
+                    try
+                    {
+                        response = await _orchestrator.ProcessAsync(agentRequest);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Individual failure — wrap as error response, don't abort the batch
+                        _logger.LogError(ex, "Batch question {Index} failed: {Question}",
+                            index, question[..Math.Min(50, question.Length)]);
+                        response = new AgentResponse
+                        {
+                            Answer = $"[Error] {ex.Message}",
+                            SessionId = ""
+                        };
+                    }
+
+                    var chunk = new BatchProgressChunk
+                    {
+                        Index = index,
+                        Question = question,
+                        Response = response,
+                        Completed = Interlocked.Increment(ref completed),  // thread-safe counter
+                        Total = total
+                    };
+
+                    await channel.Writer.WriteAsync(chunk, cancellationToken);
+                }
+                finally
+                {
+                    semaphore.Release();  // free slot for the next waiting question
+                }
+            });
+
+            await Task.WhenAll(tasks);
+            channel.Writer.Complete();  // signal consumer: all results are in
+        }, cancellationToken);
+
+        // ── CONSUMER LOOP: read from channel → write SSE events to client ──
+        // Results arrive out-of-order (whichever question finishes first streams first).
+        // The client uses the Index field to reorder into the original input order.
+        await foreach (var chunk in channel.Reader.ReadAllAsync(cancellationToken))
+        {
+            var json = JsonSerializer.Serialize(chunk);
+            await Response.WriteAsync($"data: {json}\n\n", cancellationToken);
+            await Response.Body.FlushAsync(cancellationToken);  // push each result immediately
+        }
+
+        await producer;  // surface any producer exceptions (unlikely — individual errors are caught)
+
+        _logger.LogInformation("Batch complete: {Completed}/{Total} questions processed", completed, total);
     }
 }

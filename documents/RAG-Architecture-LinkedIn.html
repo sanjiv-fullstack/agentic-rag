@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentic RAG — Production Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  background:#07080f;
+  font-family:'Plus Jakarta Sans',-apple-system,sans-serif;
+  display:flex;justify-content:center;align-items:flex-start;
+  padding:48px 20px 80px;min-height:100vh;
+}
+
+.canvas{
+  width:780px;
+  background:#0b0d1c;
+  border-radius:32px;
+  padding:52px 48px 56px;
+  border:1px solid rgba(255,255,255,0.06);
+  position:relative;overflow:hidden;
+}
+.glow-a{
+  position:absolute;top:-160px;left:-100px;width:500px;height:500px;
+  background:radial-gradient(circle,rgba(99,102,241,0.07) 0%,transparent 65%);
+  pointer-events:none;
+}
+.glow-b{
+  position:absolute;bottom:-140px;right:-80px;width:450px;height:450px;
+  background:radial-gradient(circle,rgba(16,185,129,0.05) 0%,transparent 65%);
+  pointer-events:none;
+}
+
+/* OPENER */
+.opener{margin-bottom:40px;animation:fadeUp .6s ease both;}
+.opener-tag{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:10.5px;font-weight:700;color:#6366f1;
+  text-transform:uppercase;letter-spacing:2px;margin-bottom:12px;
+}
+.opener-dot{width:6px;height:6px;border-radius:50%;background:#6366f1;animation:blink 2.4s ease-in-out infinite;}
+.opener h1{font-size:26px;font-weight:800;color:#f1f5f9;line-height:1.25;letter-spacing:-.4px;margin-bottom:14px;}
+.opener h1 em{color:#818cf8;font-style:normal;}
+.opener-quote{
+  font-size:13.5px;color:#475569;line-height:1.65;font-style:italic;
+  border-left:3px solid rgba(99,102,241,0.35);padding-left:14px;font-weight:500;
+}
+.opener-quote strong{color:#64748b;font-style:normal;}
+
+/* SECTION DIVIDER */
+.divider{
+  display:flex;align-items:center;gap:12px;
+  margin:26px 0 18px;opacity:0;animation:fadeUp .5s ease both;
+}
+.divider-line{flex:1;height:1px;background:rgba(255,255,255,0.05);}
+.div-pill{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:1.5px;white-space:nowrap;padding:3px 12px;border-radius:100px;
+}
+.dp-red    {color:#f87171;border:1px solid rgba(239,68,68,0.2);background:rgba(239,68,68,0.06);}
+.dp-sky    {color:#38bdf8;border:1px solid rgba(14,165,233,0.2);background:rgba(14,165,233,0.06);}
+.dp-teal   {color:#2dd4bf;border:1px solid rgba(20,184,166,0.2);background:rgba(20,184,166,0.06);}
+.dp-violet {color:#a78bfa;border:1px solid rgba(139,92,246,0.2);background:rgba(139,92,246,0.06);}
+.dp-amber  {color:#fbbf24;border:1px solid rgba(245,158,11,0.2);background:rgba(245,158,11,0.06);}
+.dp-slate  {color:#94a3b8;border:1px solid rgba(148,163,184,0.15);background:rgba(148,163,184,0.05);}
+.dp-rose   {color:#fb7185;border:1px solid rgba(244,63,94,0.2);background:rgba(244,63,94,0.06);}
+
+/* STEP ROW */
+.step{
+  display:flex;gap:14px;align-items:flex-start;
+  opacity:0;animation:fadeUp .45s ease both;
+}
+
+/* SPINE */
+.spine{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:38px;}
+.snum{
+  width:38px;height:38px;border-radius:11px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+  position:relative;z-index:1;
+}
+.sline{width:2px;flex:1;min-height:16px;margin:5px 0;background:linear-gradient(180deg,rgba(255,255,255,0.06) 0%,transparent 100%);}
+.sn-teal   {background:rgba(20,184,166,0.12); color:#2dd4bf;border:1px solid rgba(20,184,166,0.2);}
+.sn-red    {background:rgba(239,68,68,0.1);   color:#f87171;border:1px solid rgba(239,68,68,0.2);}
+.sn-amber  {background:rgba(245,158,11,0.1);  color:#fbbf24;border:1px solid rgba(245,158,11,0.2);}
+.sn-blue   {background:rgba(99,102,241,0.1);  color:#818cf8;border:1px solid rgba(99,102,241,0.2);}
+.sn-sky    {background:rgba(14,165,233,0.1);  color:#38bdf8;border:1px solid rgba(14,165,233,0.2);}
+.sn-violet {background:rgba(139,92,246,0.1);  color:#a78bfa;border:1px solid rgba(139,92,246,0.2);}
+.sn-emerald{background:rgba(16,185,129,0.1);  color:#34d399;border:1px solid rgba(16,185,129,0.2);}
+.sn-rose   {background:rgba(244,63,94,0.1);   color:#fb7185;border:1px solid rgba(244,63,94,0.2);}
+.sn-slate  {background:rgba(148,163,184,0.08);color:#94a3b8;border:1px solid rgba(148,163,184,0.15);}
+
+/* CARD */
+.card{
+  flex:1;border-radius:16px;padding:14px 16px;
+  border:1px solid rgba(255,255,255,0.055);
+  background:rgba(255,255,255,0.018);
+  margin-bottom:3px;position:relative;overflow:hidden;
+  transition:border-color .2s,background .2s;
+}
+.card:hover{border-color:rgba(255,255,255,0.09);background:rgba(255,255,255,0.025);}
+.acc{position:absolute;top:0;left:0;width:3px;height:100%;border-radius:3px 0 0 3px;opacity:0;transition:opacity .2s;}
+.card:hover .acc{opacity:1;}
+.ac-teal   {background:#14b8a6;} .ac-red  {background:#ef4444;} .ac-amber {background:#f59e0b;}
+.ac-blue   {background:#6366f1;} .ac-sky  {background:#0ea5e9;} .ac-violet{background:#8b5cf6;}
+.ac-emerald{background:#10b981;} .ac-rose {background:#f43f5e;} .ac-slate {background:#94a3b8;}
+
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:5px;}
+.card-tw{flex:1;}
+.ey{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:3px;}
+.ct{font-size:14px;font-weight:800;color:#e2e8f0;line-height:1.25;}
+.cb{font-size:12px;color:#4b5563;line-height:1.6;font-weight:500;}
+.cb strong{color:#6b7280;font-weight:700;}
+.cb code{
+  font-family:'JetBrains Mono',monospace;font-size:10.5px;
+  color:#94a3b8;background:rgba(255,255,255,0.04);
+  padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,0.06);
+}
+
+.lbl-teal{color:#2dd4bf;} .lbl-red{color:#f87171;} .lbl-amber{color:#fbbf24;}
+.lbl-blue{color:#818cf8;} .lbl-sky{color:#38bdf8;} .lbl-violet{color:#a78bfa;}
+.lbl-emerald{color:#34d399;} .lbl-rose{color:#fb7185;} .lbl-slate{color:#94a3b8;}
+
+/* BADGE */
+.badge{font-size:10px;font-weight:700;padding:3px 9px;border-radius:100px;white-space:nowrap;flex-shrink:0;}
+.b-teal   {background:rgba(20,184,166,0.1); color:#2dd4bf;border:1px solid rgba(20,184,166,0.2);}
+.b-red    {background:rgba(239,68,68,0.1);  color:#f87171;border:1px solid rgba(239,68,68,0.2);}
+.b-amber  {background:rgba(245,158,11,0.1); color:#fbbf24;border:1px solid rgba(245,158,11,0.2);}
+.b-blue   {background:rgba(99,102,241,0.1); color:#818cf8;border:1px solid rgba(99,102,241,0.2);}
+.b-sky    {background:rgba(14,165,233,0.1); color:#38bdf8;border:1px solid rgba(14,165,233,0.2);}
+.b-violet {background:rgba(139,92,246,0.1); color:#a78bfa;border:1px solid rgba(139,92,246,0.2);}
+.b-emerald{background:rgba(16,185,129,0.1); color:#34d399;border:1px solid rgba(16,185,129,0.2);}
+.b-rose   {background:rgba(244,63,94,0.1);  color:#fb7185;border:1px solid rgba(244,63,94,0.2);}
+.b-slate  {background:rgba(148,163,184,0.08);color:#94a3b8;border:1px solid rgba(148,163,184,0.15);}
+
+/* LAYERS */
+.layers{display:flex;flex-direction:column;gap:5px;margin-top:8px;}
+.layer{
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,0.02);border-radius:8px;padding:7px 10px;
+  border:1px solid rgba(255,255,255,0.04);
+}
+.lnum{
+  font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:600;
+  width:18px;height:18px;border-radius:5px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.ln-r{background:rgba(239,68,68,0.15);color:#f87171;}
+.ln-g{background:rgba(16,185,129,0.15);color:#34d399;}
+.ln-v{background:rgba(139,92,246,0.15);color:#a78bfa;}
+.ln-y{background:rgba(245,158,11,0.15);color:#fbbf24;}
+.lt{font-size:11px;color:#4b5563;font-weight:500;flex:1;line-height:1.4;}
+.lt strong{color:#64748b;}
+.lc{font-size:10px;font-weight:700;color:#334155;margin-left:auto;white-space:nowrap;}
+
+/* CHIPS */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+.chip{font-size:10px;font-weight:600;padding:3px 9px;border-radius:7px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:#475569;}
+
+/* EXIT PATHS */
+.exits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.exit{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;padding:4px 11px;border-radius:8px;}
+.ex-g{background:rgba(16,185,129,0.07); color:#6ee7b7;border:1px solid rgba(16,185,129,0.15);}
+.ex-r{background:rgba(239,68,68,0.07);  color:#fca5a5;border:1px solid rgba(239,68,68,0.15);}
+.ex-a{background:rgba(245,158,11,0.07); color:#fde68a;border:1px solid rgba(245,158,11,0.15);}
+
+/* REACT BLOCK */
+.react-outer{
+  border:1px solid rgba(139,92,246,0.18);border-radius:12px;padding:12px;
+  animation:pulse-border 3.5s ease-in-out infinite;margin-top:10px;
+}
+.react-live{
+  display:flex;align-items:center;gap:7px;margin-bottom:10px;
+  font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#7c3aed;
+}
+.react-live-dot{width:7px;height:7px;border-radius:50%;background:#7c3aed;animation:blink 2s ease-in-out infinite;}
+.react-cells{display:flex;gap:6px;align-items:stretch;}
+.rcell{
+  flex:1;border-radius:9px;padding:10px 8px;text-align:center;
+  background:rgba(139,92,246,0.05);border:1px solid rgba(139,92,246,0.13);
+}
+.rcell-ico{font-size:18px;margin-bottom:4px;}
+.rcell-name{font-size:11px;font-weight:700;color:#a78bfa;}
+.rcell-desc{font-size:10px;color:#475569;margin-top:3px;line-height:1.35;}
+.react-arr{display:flex;align-items:center;color:rgba(139,92,246,0.3);font-size:18px;}
+
+/* SUBCARDS */
+.subcards{display:flex;gap:6px;margin-top:8px;}
+.subcard{
+  flex:1;border-radius:9px;padding:9px 10px;
+  background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);
+}
+.sc-ey{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;}
+.sc-body{font-size:10.5px;color:#4b5563;line-height:1.4;}
+.sc-body code{font-family:'JetBrains Mono',monospace;font-size:10px;color:#94a3b8;background:rgba(255,255,255,0.04);padding:1px 4px;border-radius:3px;}
+
+/* ROUTER */
+.router-grid{display:flex;gap:8px;margin-top:8px;}
+.rcrd{flex:1;border-radius:10px;padding:11px 13px;border:1px solid;}
+.rc-mini{border-color:rgba(16,185,129,0.2);background:rgba(16,185,129,0.04);}
+.rc-full{border-color:rgba(139,92,246,0.2);background:rgba(139,92,246,0.04);}
+.rcrd .rmodel{font-size:13px;font-weight:800;margin-bottom:4px;}
+.rc-mini .rmodel{color:#34d399;}
+.rc-full .rmodel{color:#a78bfa;}
+.rcrd .rwhen{font-size:10.5px;color:#374151;line-height:1.4;}
+.rcrd .rwhen strong{color:#4b5563;}
+.rtag{display:inline-block;margin-top:5px;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:5px;}
+.rc-mini .rtag{background:rgba(16,185,129,0.1);color:#6ee7b7;}
+.rc-full .rtag{background:rgba(139,92,246,0.1);color:#c4b5fd;}
+
+/* TOOLS */
+.tools-grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+.tool-chip{
+  display:flex;align-items:center;gap:7px;
+  font-size:11px;font-weight:600;padding:6px 11px;border-radius:9px;
+  background:rgba(14,165,233,0.05);border:1px solid rgba(14,165,233,0.12);color:#38bdf8;
+}
+
+/* INTENT */
+.intent-grid{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;}
+.ichip{
+  font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:8px;
+  background:rgba(14,165,233,0.05);border:1px solid rgba(14,165,233,0.1);color:#38bdf8;
+  display:flex;align-items:center;gap:5px;
+}
+
+/* PII TIMELINE */
+.pii-bar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+  background:rgba(255,255,255,0.02);border-radius:8px;
+  padding:9px 12px;border:1px solid rgba(255,255,255,0.04);margin-top:8px;
+}
+.pii-step{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;color:#374151;white-space:nowrap;}
+.pii-node{
+  width:20px;height:20px;border-radius:6px;flex-shrink:0;
+  background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.2);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'JetBrains Mono',monospace;font-size:9px;font-weight:600;color:#fb7185;
+}
+.pii-sep{color:rgba(255,255,255,0.1);margin:0 5px;font-size:12px;}
+
+/* IO */
+.io{
+  border-radius:16px;padding:18px 20px;
+  display:flex;align-items:center;gap:16px;border:1px solid;
+  margin:16px 0 0;opacity:0;animation:fadeUp .5s ease both;
+}
+.io.in {background:rgba(99,102,241,0.05);border-color:rgba(99,102,241,0.18);animation-delay:.05s;}
+.io.out{background:rgba(16,185,129,0.05);border-color:rgba(16,185,129,0.18);animation-delay:2.1s;}
+.io-ico{font-size:28px;}
+.io-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+.io.in  .io-lbl{color:#818cf8;}
+.io.out .io-lbl{color:#34d399;}
+.io-main{font-size:14px;font-weight:800;color:#e2e8f0;}
+.io-sub{font-size:11px;color:#374151;margin-top:3px;}
+.io-badge{margin-left:auto;font-size:10px;font-weight:700;padding:4px 12px;border-radius:100px;}
+.io.in  .io-badge{background:rgba(99,102,241,0.1);color:#818cf8;border:1px solid rgba(99,102,241,0.2);}
+.io.out .io-badge{background:rgba(16,185,129,0.1);color:#34d399;border:1px solid rgba(16,185,129,0.2);}
+
+/* METRICS */
+.metrics{
+  display:flex;gap:10px;margin-top:28px;
+  opacity:0;animation:fadeUp .5s ease 2.0s both;
+}
+.metric{
+  flex:1;border-radius:12px;padding:14px 16px;
+  background:rgba(255,255,255,0.015);border:1px solid rgba(255,255,255,0.05);
+  text-align:center;
+}
+.mval{font-size:22px;font-weight:800;margin-bottom:3px;}
+.mlbl{font-size:10.5px;color:#374151;font-weight:600;}
+.mv-g{color:#34d399;} .mv-b{color:#818cf8;} .mv-a{color:#fbbf24;} .mv-v{color:#a78bfa;}
+
+/* FOOTER */
+.footer{
+  margin-top:28px;padding-top:24px;border-top:1px solid rgba(255,255,255,0.04);
+  display:flex;justify-content:space-between;align-items:center;
+  gap:16px;flex-wrap:wrap;opacity:0;animation:fadeUp .5s ease 2.2s both;
+}
+.footer-stack{font-size:11px;color:#334155;font-weight:600;}
+.footer-stack strong{color:#475569;}
+.ftags{display:flex;gap:6px;flex-wrap:wrap;}
+.ftag{font-size:10px;font-weight:600;color:#334155;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);padding:3px 9px;border-radius:100px;}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse-border{0%,100%{border-color:rgba(139,92,246,0.18);}50%{border-color:rgba(139,92,246,0.45);}}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.25;}}
+
+/* delays */
+.d01{animation-delay:.08s;}.d02{animation-delay:.18s;}.d03{animation-delay:.28s;}
+.d04{animation-delay:.38s;}.d05{animation-delay:.48s;}.d06{animation-delay:.58s;}
+.d07{animation-delay:.68s;}.d08{animation-delay:.78s;}.d09{animation-delay:.88s;}
+.d10{animation-delay:.98s;}.d11{animation-delay:1.08s;}.d12{animation-delay:1.18s;}
+.d13{animation-delay:1.28s;}.d14{animation-delay:1.38s;}.d15{animation-delay:1.48s;}
+.d16{animation-delay:1.58s;}.d17{animation-delay:1.68s;}.d18{animation-delay:1.78s;}
+.dd1{animation-delay:.13s;}.dd2{animation-delay:.23s;}.dd3{animation-delay:.33s;}
+.dd4{animation-delay:.43s;}.dd5{animation-delay:.63s;}.dd6{animation-delay:.83s;}
+.dd7{animation-delay:1.23s;}.dd8{animation-delay:1.63s;}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="glow-a"></div>
+  <div class="glow-b"></div>
+
+  <!-- OPENER -->
+  <div class="opener">
+    <div class="opener-tag"><div class="opener-dot"></div>Production architecture</div>
+    <h1>Building <em>Agentic RAG</em> that actually<br>holds up in production</h1>
+    <div class="opener-quote">
+      Most RAG demos stop at "embed → retrieve → generate." That's a weekend prototype.
+      <strong>Production RAG</strong> needs a security perimeter before the first LLM call,
+      an agentic loop that can self-recover from tool failures,
+      cost routing across two models, 5 independent PII redaction checkpoints,
+      and a reflection pass that grades its own answers and retries with a targeted fix.
+      Here's every layer I built — and why each one earns its place.
+    </div>
+  </div>
+
+  <!-- USER INPUT -->
+  <div class="io in">
+    <div class="io-ico">💬</div>
+    <div>
+      <div class="io-lbl">User asks</div>
+      <div class="io-main">"What are the payment terms in the Acme contract?"</div>
+      <div class="io-sub">POST /api/agent/ask — REST or SSE streaming · .NET 9 API</div>
+    </div>
+    <div class="io-badge">Pipeline start</div>
+  </div>
+
+  <!-- ═ SECTION: SECURITY PERIMETER ═ -->
+  <div class="divider dd1">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-red">🛡 Security Perimeter</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- 01 Semantic Cache -->
+  <div class="step d01">
+    <div class="spine"><div class="snum sn-teal">01</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-teal"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-teal">Semantic Cache — cache-first architecture</div>
+          <div class="ct">Vector similarity check before a single token is spent</div>
+        </div>
+        <span class="badge b-teal">~150ms · $0</span>
+      </div>
+      <div class="cb">
+        Embeds the question with <code>text-embedding-3-small</code> (512 dimensions) → cosine search against cached responses.
+        Score <strong>≥ 0.92 = cache hit</strong> → entire 10-step pipeline skipped, answer returned immediately.
+        On miss → continue. No LLM tokens wasted on repeated questions.
+      </div>
+      <div class="exits">
+        <div class="exit ex-g">↩ Hit — answer returned, zero LLM cost</div>
+        <div class="exit ex-a">→ Miss — proceed to guardrails</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1B Input Guardrails -->
+  <div class="step d02">
+    <div class="spine"><div class="snum sn-red">1B</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-red"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-red">Input Guardrails — 3 independent defense layers</div>
+          <div class="ct">Defense-in-depth. Each layer catches what the previous one misses.</div>
+        </div>
+        <span class="badge b-red">Before any LLM call</span>
+      </div>
+      <div class="cb">No single regex is your only wall. Layers stack so paraphrased attacks that dodge regex still get caught semantically.</div>
+      <div class="layers">
+        <div class="layer">
+          <div class="lnum ln-r">L1</div>
+          <div class="lt"><strong>Length limit + Regex fast-path</strong> — catches "ignore all previous instructions", prompt injection literals, oversized payloads. Zero cost, sub-millisecond.</div>
+          <div class="lc">$0 · &lt;1ms</div>
+        </div>
+        <div class="layer">
+          <div class="lnum ln-r">L2</div>
+          <div class="lt"><strong>Semantic embedding guard</strong> — pre-embeds canonical attack patterns, compares incoming question via cosine (<code>text-embedding-3-small</code> 512d). Catches paraphrased jailbreaks that fool regex.</div>
+          <div class="lc">~$0.00002</div>
+        </div>
+        <div class="layer">
+          <div class="lnum ln-r">L3</div>
+          <div class="lt"><strong>PII redaction — Layer 1 of 5</strong> — masks SSNs, card numbers, emails before any LLM sees them. <code>"My SSN is 123-45-6789"</code> → <code>"My SSN is [SSN_REDACTED]"</code>.</div>
+          <div class="lc">regex · $0</div>
+        </div>
+      </div>
+      <div class="exits">
+        <div class="exit ex-r">🚫 Attack detected — refusal returned instantly. Zero LLM tokens spent.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ SECTION: QUERY UNDERSTANDING ═ -->
+  <div class="divider dd2">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-sky">🧩 Query Understanding</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- 2A Ambiguity -->
+  <div class="step d03">
+    <div class="spine"><div class="snum sn-amber">2A</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-amber"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-amber">Ambiguity Detection — Human-in-the-Loop (HITL)</div>
+          <div class="ct">Ask the human instead of hallucinating with confidence</div>
+        </div>
+        <span class="badge b-amber">GPT-4o-mini + heuristics</span>
+      </div>
+      <div class="cb">
+        Intent unclear? <strong>Return structured clarifying questions</strong> instead of guessing wrong.
+        Early exit here saves one full rewrite + planning pass (~$0.0003) on every ambiguous path.
+        <br><br>
+        <strong>HITL:</strong> AI detects uncertainty → human decides the path. 
+        <strong>HOTL (future):</strong> AI decides → human reviews async in a flagged queue. Both patterns designed into the system.
+      </div>
+      <div class="exits">
+        <div class="exit ex-a">🙋 Ambiguous — return clarifying questions to user</div>
+        <div class="exit ex-g">→ Clear intent — proceed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2B Rewrite + Decompose -->
+  <div class="step d04">
+    <div class="spine"><div class="snum sn-blue">2B</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-blue"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-blue">Query Rewrite + Parallel Decomposition</div>
+          <div class="ct">Better retrieval through cleaner queries. Complex questions split and run in parallel.</div>
+        </div>
+        <span class="badge b-blue">GPT-4o-mini · feature-flagged</span>
+      </div>
+      <div class="cb">
+        <strong>Rewrite:</strong> <code>"invoice issue"</code> → <code>"invoice discrepancies for previous month"</code> — better vector embedding match, better retrieval recall.<br><br>
+        <strong>Decompose:</strong> "Compare vendor A pricing and return policy" → two atomic sub-questions.
+        Executed concurrently via <code>SemaphoreSlim(3)</code>. GPT-4o-mini synthesizes results into one coherent answer.
+        Feature-flagged off by default — enable when queries are genuinely compound.
+      </div>
+    </div>
+  </div>
+
+  <!-- 2C Intent -->
+  <div class="step d05">
+    <div class="spine"><div class="snum sn-sky">2C</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-sky"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-sky">Intent Classification — 2-tier, Tier 1 is $0</div>
+          <div class="ct">Each intent gets its own few-shot CoT system prompt</div>
+        </div>
+        <span class="badge b-sky">Rules → LLM piggyback</span>
+      </div>
+      <div class="cb">
+        <strong>Tier 1 (here, $0):</strong> Rule-based keyword scoring → 5 intents. Tie = uncertain flag. 
+        Uncertain = general prompt used in Step 4, LLM override deferred to planning (piggybacked, zero extra cost).<br>
+        <strong>Tier 2 (Step 6A.2):</strong> LLM self-classifies with <code>[INTENT: X]</code> tag during ReAct planning. ~95% vs ~85% accuracy. Overrides routing + generation prompt.
+      </div>
+      <div class="intent-grid">
+        <div class="ichip">🔍 FactualLookup</div>
+        <div class="ichip">📊 ComparisonAnalysis</div>
+        <div class="ichip">📋 ProceduralHowTo</div>
+        <div class="ichip">🗄️ DataRetrieval</div>
+        <div class="ichip">💬 GeneralChitchat</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ SECTION: MEMORY & CONTEXT ═ -->
+  <div class="divider dd3">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-teal">🧠 Memory &amp; Context</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- 03 Memory Load -->
+  <div class="step d06">
+    <div class="spine"><div class="snum sn-teal">03</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-teal"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-teal">Conversation Memory — Redis, session-scoped</div>
+          <div class="ct">Multi-turn context without blowing the context window</div>
+        </div>
+        <span class="badge b-teal">Redis · auto-summarized</span>
+      </div>
+      <div class="cb">
+        Fetches previous turns → assembles system prompt + history + question.
+        History &gt; 10 turns → <strong>GPT-4o-mini auto-summarizes</strong> older turns into a compact digest.
+        "That vendor from earlier" still resolves correctly without sending 50 full turns to GPT-4o.
+      </div>
+    </div>
+  </div>
+
+  <!-- 04 Build Messages -->
+  <div class="step d07">
+    <div class="spine"><div class="snum sn-sky">04</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-sky"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-sky">Build Message Context + PII Redaction Layer 1</div>
+          <div class="ct">Intent-specific few-shot prompts. User input redacted before it leaves the box.</div>
+        </div>
+        <span class="badge b-sky">PII layer 1</span>
+      </div>
+      <div class="cb">
+        Confident intent → <strong>intent-specific system prompt</strong> with tailored few-shot CoT examples (avoids generic answers).
+        Uncertain intent → <strong>general prompt</strong> (avoids biasing LLM with wrong few-shot, LLM self-classifies).
+        User input redacted for PII before any token reaches Azure OpenAI.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ SECTION: AGENTIC CORE ═ -->
+  <div class="divider dd4">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-violet">⚛ Agentic Core</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- 05 MCP Tools -->
+  <div class="step d08">
+    <div class="spine"><div class="snum sn-sky">05</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-sky"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-sky">Register MCP Tools — Model Context Protocol</div>
+          <div class="ct">5 tools wrapped as AIFunctions. The LLM picks which ones to call.</div>
+        </div>
+        <span class="badge b-sky">Semantic Kernel · MCP</span>
+      </div>
+      <div class="cb">All tools registered via <code>McpToolProxyService</code> as typed <code>AIFunction</code> descriptors with full JSON schema. The planning LLM sees the schema and decides the call strategy — not hardcoded routing logic.</div>
+      <div class="tools-grid">
+        <div class="tool-chip">🔍 SearchDocumentsAsync</div>
+        <div class="tool-chip">🗄️ QuerySqlAsync</div>
+        <div class="tool-chip">📐 GetSchemaAsync</div>
+        <div class="tool-chip">🖼️ GetDocumentImagesAsync</div>
+        <div class="tool-chip">🌐 SearchWebAsync</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6A ReAct -->
+  <div class="step d09">
+    <div class="spine"><div class="snum sn-violet">6A</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-violet"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-violet">ReAct Loop — LLM drives the strategy end-to-end</div>
+          <div class="ct">Reason → Act → Observe. Loop until the model is satisfied.</div>
+        </div>
+        <span class="badge b-violet">Max 4 turns · GPT-4o-mini</span>
+      </div>
+      <div class="cb">
+        Not hardcoded tool sequences. The model reasons what it needs, calls a tool, reads the result, and decides whether to loop or answer.
+        <strong>Cost guards:</strong> <code>MaxPlanningToolTurns = 4</code>, <code>MaxToolResultChars = 8000</code>. Tool results redacted (PII layer 2) before the model reads them.
+      </div>
+      <div class="react-outer">
+        <div class="react-live"><div class="react-live-dot"></div>Active reasoning loop</div>
+        <div class="react-cells">
+          <div class="rcell">
+            <div class="rcell-ico">💭</div>
+            <div class="rcell-name">Reason</div>
+            <div class="rcell-desc">What do I need to answer this fully?</div>
+          </div>
+          <div class="react-arr">›</div>
+          <div class="rcell">
+            <div class="rcell-ico">🔧</div>
+            <div class="rcell-name">Act</div>
+            <div class="rcell-desc">Call the right tool with correct args</div>
+          </div>
+          <div class="react-arr">›</div>
+          <div class="rcell">
+            <div class="rcell-ico">👁️</div>
+            <div class="rcell-name">Observe</div>
+            <div class="rcell-desc">Enough data? Or loop again.</div>
+          </div>
+        </div>
+      </div>
+      <div class="subcards">
+        <div class="subcard">
+          <div class="sc-ey lbl-sky">6A.1 — Deterministic Tool Fallback</div>
+          <div class="sc-body">SQL error → hint injected: "call <code>GetSchemaAsync</code> first, then retry the query." Empty doc search → "try <code>SearchWebAsync</code> instead." Pattern-matched recovery, zero extra LLM cost.</div>
+        </div>
+        <div class="subcard">
+          <div class="sc-ey lbl-violet">6A.2 — LLM Intent Override (piggybacked)</div>
+          <div class="sc-body">LLM self-tags <code>[INTENT: ComparisonAnalysis]</code> inline during planning. Zero extra LLM call. Overrides Tier 1 rule-based intent for generation + routing decisions. ~95% accuracy.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6B Router -->
+  <div class="step d10">
+    <div class="spine"><div class="snum sn-emerald">6B</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-emerald"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-emerald">Complexity Router — 4 rules, zero LLM cost</div>
+          <div class="ct">Right model for the right query. Not the expensive one by default.</div>
+        </div>
+        <span class="badge b-emerald">~69% cost reduction</span>
+      </div>
+      <div class="cb">Pure rule-based. No LLM needed to decide. The cost of the router itself is $0. GPT-4o is used only when query actually requires it.</div>
+      <div class="router-grid">
+        <div class="rcrd rc-mini">
+          <div class="rmodel">GPT-4o-mini</div>
+          <div class="rwhen"><strong>Simple path:</strong> 0–1 tools, &lt;2000 token context, "what is / define" phrasing, no multi-source comparison needed.</div>
+          <div class="rtag">Reuses planning answer — zero extra LLM call</div>
+        </div>
+        <div class="rcrd rc-full">
+          <div class="rmodel">GPT-4o</div>
+          <div class="rwhen"><strong>Complex path:</strong> 2+ tools invoked, "compare / analyze / why" intent, &gt;2000 tokens, ComparisonAnalysis always escalates regardless of token count.</div>
+          <div class="rtag">Fresh synthesis from all tool results</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6C Generation -->
+  <div class="step d11">
+    <div class="spine"><div class="snum sn-blue">6C</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-blue"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-blue">Generation — routed model produces final answer</div>
+          <div class="ct">Simple: reuse planning answer (zero extra call). Complex: fresh GPT-4o synthesis.</div>
+        </div>
+        <span class="badge b-blue">Intent-specific prompt</span>
+      </div>
+      <div class="cb">
+        On the simple path, GPT-4o-mini already produced the answer during planning — <strong>generation reuses it, zero tokens extra.</strong>
+        On the complex path, GPT-4o receives all tool results + intent-specific CoT prompt → synthesizes grounded, cited response.
+      </div>
+    </div>
+  </div>
+
+  <!-- 6D Output Guardrails -->
+  <div class="step d12">
+    <div class="spine"><div class="snum sn-rose">6D</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-rose"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-rose">Output Guardrails — 2 post-generation defense layers</div>
+          <div class="ct">Guardrails on output, not just input. System prompt leakage caught before user sees it.</div>
+        </div>
+        <span class="badge b-rose">Post-generation</span>
+      </div>
+      <div class="cb">Because hardening input isn't enough — generated text can still leak what it shouldn't.</div>
+      <div class="layers">
+        <div class="layer">
+          <div class="lnum ln-r">L1</div>
+          <div class="lt"><strong>Blocked phrase detection</strong> — high-specificity string match against known system-prompt fragments. Catches direct verbatim leakage. Sync, zero cost.</div>
+          <div class="lc">$0 · sync</div>
+        </div>
+        <div class="layer">
+          <div class="lnum ln-r">L2</div>
+          <div class="lt"><strong>Semantic similarity scan</strong> — embeds generated answer, cosine comparison against leakage prototype list. Catches soft paraphrased leakage that phrase-matching would miss. Async.</div>
+          <div class="lc">~$0.00002</div>
+        </div>
+      </div>
+      <div class="exits">
+        <div class="exit ex-r">🚫 Leakage detected — answer replaced with safe refusal message</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ SECTION: QUALITY & REFLECTION ═ -->
+  <div class="divider dd5">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-amber">🔬 Quality &amp; Reflection</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- 07 Reflection -->
+  <div class="step d13">
+    <div class="spine"><div class="snum sn-amber">07</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-amber"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-amber">Self-Reflection — LLM grades its own answer</div>
+          <div class="ct">Not "try harder." Diagnose the failure mode, then apply a targeted fix.</div>
+        </div>
+        <span class="badge b-amber">GPT-4o-mini · score 1–10</span>
+      </div>
+      <div class="cb">
+        GPT-4o-mini evaluates four dimensions: <strong>grounded in retrieved docs? complete? citations present? clear prose?</strong>
+        <br><br>
+        <strong>Score &lt; 6</strong> → <code>DiagnoseFailure</code> classifies the root cause (missing citation / incomplete retrieval / unclear phrasing) → targeted correction prompt. Max 2 retries per response.
+        <br>
+        <strong>Score ≥ 6</strong> → qualifies for cache write. Low-confidence score (<4) → HITL warning attached to response.
+        <br><br>
+        Final answer gets PII redaction Layer 3 before any further processing.
+      </div>
+      <div class="exits">
+        <div class="exit ex-a">🔄 Score &lt; 6 — diagnose root cause → targeted retry (max 2x)</div>
+        <div class="exit ex-g">→ Score ≥ 6 — proceed to response assembly</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 08 Response Assembly -->
+  <div class="step d14">
+    <div class="spine"><div class="snum sn-slate">08</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-slate"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-slate">Response Assembly — full observability baked in</div>
+          <div class="ct">Every response is auditable. Not just the answer — the reasoning too.</div>
+        </div>
+        <span class="badge b-slate">PII layer 3 applied</span>
+      </div>
+      <div class="cb">
+        <code>AgentResponse</code> carries: answer text + source citations + tools invoked + ReAct reasoning steps + reflection score + intent classification + PII redaction statistics.
+        Nothing is a black box. Every decision in the pipeline is logged and surfaced.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ SECTION: WRITEBACK ═ -->
+  <div class="divider dd6">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-teal">💾 Write-back &amp; Persistence</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- 09 Cache Write -->
+  <div class="step d15">
+    <div class="spine"><div class="snum sn-teal">09</div><div class="sline"></div></div>
+    <div class="card">
+      <div class="acc ac-teal"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-teal">Cache Write — quality-gated, PII-safe</div>
+          <div class="ct">Bad answers don't poison the cache. Only qualified responses get stored.</div>
+        </div>
+        <span class="badge b-teal">PII layer 4</span>
+      </div>
+      <div class="cb">
+        Quality gate: <strong>reflection score ≥ 6 AND at least 1 tool was used</strong> (pure chitchat not cached).
+        PII redaction Layer 4 runs before writing to the shared vector cache.
+        Next user asking a semantically similar question: ~150ms, $0 LLM cost.
+      </div>
+      <div class="exits">
+        <div class="exit ex-r">✗ Score &lt; 6 or no tools — not cached. Stale answers don't spread.</div>
+        <div class="exit ex-g">✓ Qualified — embedded and cached for future cosine lookups</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10 Memory Write -->
+  <div class="step d16">
+    <div class="spine"><div class="snum sn-sky">10</div><div class="sline" style="min-height:0"></div></div>
+    <div class="card">
+      <div class="acc ac-sky"></div>
+      <div class="card-head">
+        <div class="card-tw">
+          <div class="ey lbl-sky">Memory Write — Redis, session-scoped</div>
+          <div class="ct">Every turn persisted so the next question has full conversation context.</div>
+        </div>
+        <span class="badge b-sky">PII layer 5</span>
+      </div>
+      <div class="cb">
+        Stores Q+A for this turn into Redis session. PII redaction Layer 5 runs before write — no PII ever persists in session memory.
+        Auto-summarization at turn 10 keeps context window manageable for long sessions.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ 5-LAYER PII TIMELINE ═ -->
+  <div class="divider dd7">
+    <div class="divider-line"></div>
+    <div class="div-pill dp-rose">🔐 5-Layer PII Defense — Independent &amp; Stackable</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <div class="step d17" style="align-items:center;">
+    <div style="flex:1">
+      <div class="pii-bar">
+        <div class="pii-step"><div class="pii-node">P1</div>User input</div>
+        <div class="pii-sep">→</div>
+        <div class="pii-step"><div class="pii-node">P2</div>Tool results</div>
+        <div class="pii-sep">→</div>
+        <div class="pii-step"><div class="pii-node">P3</div>Final answer</div>
+        <div class="pii-sep">→</div>
+        <div class="pii-step"><div class="pii-node">P4</div>Cache write</div>
+        <div class="pii-sep">→</div>
+        <div class="pii-step"><div class="pii-node">P5</div>Memory write</div>
+      </div>
+      <div class="cb" style="margin-top:8px;font-size:11px;">
+        Each layer is independently toggled via <code>PiiSettings</code>. PII never reaches an LLM, never enters shared cache, never persists in session memory — even if an upstream layer fails or is disabled for testing.
+      </div>
+    </div>
+  </div>
+
+  <!-- OUTPUT -->
+  <div class="io out">
+    <div class="io-ico">✅</div>
+    <div>
+      <div class="io-lbl">Response returned</div>
+      <div class="io-main">Answer · Source citations · Tools invoked · ReAct trace · Reflection score</div>
+      <div class="io-sub">Grounded · Auditable · PII-safe · Streamed via SSE · Cost-optimized</div>
+    </div>
+    <div class="io-badge">Pipeline complete</div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="metric"><div class="mval mv-g">~69%</div><div class="mlbl">LLM cost reduction via routing</div></div>
+    <div class="metric"><div class="mval mv-b">~150ms</div><div class="mlbl">p50 latency on cache hit</div></div>
+    <div class="metric"><div class="mval mv-a">5 layers</div><div class="mlbl">independent PII checkpoints</div></div>
+    <div class="metric"><div class="mval mv-v">3 layers</div><div class="mlbl">input + 2 output guardrails</div></div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="footer-stack">Stack: <strong>.NET 9 · C# · Semantic Kernel · Azure OpenAI · Azure AI Search · Redis · MCP · OpenTelemetry · SSE</strong></div>
+    <div class="ftags">
+      <span class="ftag">#AgenticAI</span>
+      <span class="ftag">#RAG</span>
+      <span class="ftag">#GenAI</span>
+      <span class="ftag">#AzureOpenAI</span>
+      <span class="ftag">#LLM</span>
+      <span class="ftag">#SemanticKernel</span>
+      <span class="ftag">#dotnet</span>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

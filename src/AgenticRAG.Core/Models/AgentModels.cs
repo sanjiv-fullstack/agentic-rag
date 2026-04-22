@@ -32,6 +32,12 @@ public class AgentRequest
     public string? SessionId { get; set; }            // For multi-turn conversations (optional)
     public string? Category { get; set; }             // Future: filter by document category
     public int TopK { get; set; } = 5;                // How many search results to retrieve
+
+    // RBAC: role level of the requesting user.
+    // 1 = Employee (sees employee docs only), 2 = Manager (sees employee + manager docs).
+    // Default 1 follows least-privilege principle.
+    // In production, this should be overridden from JWT claims, not client-sent.
+    public int UserRoleLevel { get; set; } = 1;
 }
 
 // What the API returns — a complete package of answer + metadata
@@ -184,4 +190,49 @@ public class StreamChunk
 {
     public string Type { get; set; } = "";       // "status", "token", "correction", "clarification", "low_confidence", or "done"
     public string Content { get; set; } = "";    // The payload: text token, status message, or JSON metadata
+}
+
+// =====================================================================================
+// BatchRequest — Input for the parallel batch endpoint (POST /api/agent/ask/batch)
+// =====================================================================================
+// WHY THIS EXISTS:
+// Users may paste 50-200 questions at once (e.g., bulk Q&A from a spreadsheet).
+// Processing them sequentially would take 50 × 4s = 200 seconds.
+// Batch mode runs them in parallel (bounded by SemaphoreSlim) and streams results
+// via SSE as each one completes — the user sees progress in real time.
+//
+// PARALLELISM CONTROL:
+// MaxConcurrency caps how many questions run simultaneously (default 5, max 10).
+// Too high = rate-limited by OpenAI TPM quota. Too low = slow.
+// The semaphore ensures we never exceed the limit even with 200 queued questions.
+//
+// INTERVIEW TIP: "We use SemaphoreSlim for bounded parallelism — at most N questions
+// fly concurrently, and a Channel<T> pipes results to the SSE consumer as they arrive."
+// =====================================================================================
+public class BatchRequest
+{
+    public List<string> Questions { get; set; } = new();   // The list of questions to process in parallel
+    public int? MaxConcurrency { get; set; } = 5;          // How many questions run simultaneously (capped at 10)
+    public int TopK { get; set; } = 5;                     // Search result count per question
+    public int UserRoleLevel { get; set; } = 1;            // RBAC role level (1=employee, 2=manager)
+}
+
+// =====================================================================================
+// BatchProgressChunk — One SSE event from the batch stream
+// =====================================================================================
+// Each chunk tells the client: "Question #3 is done — here's the answer. 3/50 complete."
+// Results arrive OUT OF ORDER (whichever question finishes first streams first).
+// The Index field lets the frontend reorder them to match the original input list.
+//
+// SSE FORMAT:
+//   data: {"index":2,"question":"...","completed":3,"total":50,"response":{...}}\n\n
+//   data: {"index":0,"question":"...","completed":4,"total":50,"response":{...}}\n\n
+// =====================================================================================
+public class BatchProgressChunk
+{
+    public int Index { get; set; }                // Original position in the input list (for reordering)
+    public string Question { get; set; } = "";    // The question that was answered
+    public AgentResponse Response { get; set; } = new();  // Full response with citations, tools, etc.
+    public int Completed { get; set; }            // How many questions have finished so far
+    public int Total { get; set; }                // Total number of questions in the batch
 }

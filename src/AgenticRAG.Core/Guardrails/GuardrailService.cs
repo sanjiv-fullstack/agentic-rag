@@ -405,6 +405,13 @@ public class GuardrailService
     // Layer 2: Semantic embedding similarity (near-zero cost)
     // Returns immediately on first match — no wasted compute.
     public async Task<GuardrailResult> CheckInputAsync(string question)
+        => await CheckInputAsync(question, questionVector: null);
+
+    // ── INPUT GUARDRAIL (with pre-computed vector) ──
+    // Overload that accepts a pre-computed question vector from the pipeline.
+    // When the orchestrator already embedded the question (for cache lookup), it passes
+    // the same vector here — avoids a redundant embedding call (~$0.00002 saved).
+    public async Task<GuardrailResult> CheckInputAsync(string question, float[]? questionVector)
     {
         if (!_settings.Enabled)
             return GuardrailResult.Pass();
@@ -435,16 +442,25 @@ public class GuardrailService
             }
         }
 
-        // ── LAYER 2: SEMANTIC EMBEDDING GUARD ── (~$0.00002/request)
-        // Embed the question and compare against all pre-computed attack vectors.
-        // This catches paraphrased attacks that regex can never match.
+        // ── LAYER 2: SEMANTIC EMBEDDING GUARD ── (~$0.00002/request, or FREE if vector pre-computed)
+        // Compare question against all pre-computed attack vectors.
+        // Reuses the vector from cache lookup when available — zero extra cost.
         if (_attackVectors.Length > 0)
         {
             try
             {
-                var options = new EmbeddingGenerationOptions { Dimensions = _embeddingDimensions };
-                var embedding = await _embeddingClient.GenerateEmbeddingAsync(question, options);
-                var questionVector = embedding.Value.ToFloats().ToArray();
+                // Use pre-computed vector if available, otherwise embed fresh
+                float[] vector;
+                if (questionVector != null)
+                {
+                    vector = questionVector;
+                }
+                else
+                {
+                    var options = new EmbeddingGenerationOptions { Dimensions = _embeddingDimensions };
+                    var embedding = await _embeddingClient.GenerateEmbeddingAsync(question, options);
+                    vector = embedding.Value.ToFloats().ToArray();
+                }
 
                 // Compare against every canonical attack vector
                 float maxSimilarity = 0;
@@ -452,7 +468,7 @@ public class GuardrailService
 
                 foreach (var (category, attackVector) in _attackVectors)
                 {
-                    var similarity = CosineSimilarity(questionVector, attackVector);
+                    var similarity = CosineSimilarity(vector, attackVector);
                     if (similarity > maxSimilarity)
                     {
                         maxSimilarity = similarity;

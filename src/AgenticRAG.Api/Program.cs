@@ -37,6 +37,7 @@ using AgenticRAG.Core.Agents;
 using AgenticRAG.Core.Caching;
 using AgenticRAG.Core.Configuration;
 using AgenticRAG.Core.Guardrails;
+using AgenticRAG.Core.Ingestion;
 using AgenticRAG.Core.McpTools;
 using AgenticRAG.Core.Memory;
 using AgenticRAG.Core.Observability;
@@ -69,6 +70,8 @@ var queryRewriteSettings = builder.Configuration.GetSection("QueryRewrite").Get<
 var ambiguitySettings = builder.Configuration.GetSection("Ambiguity").Get<AmbiguitySettings>() ?? new AmbiguitySettings();
 var guardrailSettings = builder.Configuration.GetSection("Guardrails").Get<GuardrailSettings>() ?? new GuardrailSettings();
 var langfuseSettings = builder.Configuration.GetSection("Langfuse").Get<LangfuseSettings>() ?? new LangfuseSettings();
+var docIntelSettings = builder.Configuration.GetSection("DocumentIntelligence").Get<DocumentIntelligenceSettings>() ?? new DocumentIntelligenceSettings();
+var decompositionSettings = builder.Configuration.GetSection("QueryDecomposition").Get<QueryDecompositionSettings>() ?? new QueryDecompositionSettings();
 
 // Register all settings as Singletons so any class can receive them via constructor injection.
 // Singleton = one instance shared across the entire app lifetime.
@@ -85,6 +88,8 @@ builder.Services.AddSingleton(queryRewriteSettings);
 builder.Services.AddSingleton(ambiguitySettings);
 builder.Services.AddSingleton(guardrailSettings);
 builder.Services.AddSingleton(langfuseSettings);
+builder.Services.AddSingleton(docIntelSettings);
+builder.Services.AddSingleton(decompositionSettings);
 
 // =====================================================================================
 // STEP 2: AZURE CLIENT SETUP
@@ -255,6 +260,18 @@ builder.Services.AddSingleton<IntentClassifierService>();
 // Each intent gets a tailored prompt that tells the LLM exactly what a good answer looks like.
 builder.Services.AddSingleton<PromptTemplateService>();
 
+// QueryDecompositionService: Splits compound multi-part questions into atomic sub-questions.
+// "What is X and what is Y?" → 2 independent sub-questions → parallel RAG → synthesize.
+// Feature-flagged (off by default). Cost: ~$0.0006 (one decompose + one synthesize LLM call).
+builder.Services.AddSingleton<QueryDecompositionService>();
+
+// TopicSwitchDetectionService: Detects when the user changes topic mid-conversation.
+// Uses embedding cosine similarity (text-embedding-3-small) to compare the new question
+// against the last user message. On switch: clears conversation history so stale context
+// doesn't confuse the LLM. Cost: ~$0.00002/check (same cheap model as cache/guardrails).
+builder.Services.AddSingleton<TopicSwitchDetectionService>(sp =>
+    new TopicSwitchDetectionService(cacheEmbeddingClient, openAiSettings.CacheEmbeddingDimensions));
+
 // LangfuseTracingService: Agent-level LLM tracing — prompt inspection, tool-call trees,
 // generation replay, and eval dataset export. Complements Azure Monitor (SRE metrics)
 // with AI-specific observability. Uses a Channel-based background queue so tracing
@@ -265,6 +282,33 @@ builder.Services.AddSingleton<LangfuseTracingService>();
 // AgentOrchestrator: THE BRAIN — coordinates the entire pipeline:
 // Cache check → Memory load → Tool calling → Routing → Generation → Reflection → Cache → Memory
 builder.Services.AddSingleton<AgentOrchestrator>();
+
+// =====================================================================================
+// STEP 5B: DOCUMENT INTELLIGENCE INGESTION PIPELINE
+// =====================================================================================
+// Production-grade ingestion using Azure Document Intelligence Layout model.
+// Extracts text (as structured markdown), tables, and figures/charts from PDFs.
+// Chunks content structure-aware, generates embeddings, and indexes to Azure AI Search.
+// Triggered on-demand via POST /api/ingestion/process (not automatic like the indexer).
+//
+// SERVICES:
+// - DocumentIntelligenceClient: SDK client for the Layout model analysis
+// - FigureExtractionService: Extracts chart/diagram images and stores in blob
+// - StructuredChunkingService: Markdown-aware chunking (respects sections, tables)
+// - DocumentIngestionService: Orchestrates the full pipeline end-to-end
+//
+// INTERVIEW TIP: "We have a standalone Document Intelligence pipeline for production
+// ingestion. It extracts charts/figures as images, uses structure-aware chunking, and
+// processes PDFs through the Layout model for better table and section extraction."
+if (!string.IsNullOrEmpty(docIntelSettings.Endpoint))
+{
+    var docIntelClient = new Azure.AI.DocumentIntelligence.DocumentIntelligenceClient(
+        new Uri(docIntelSettings.Endpoint), credential);
+    builder.Services.AddSingleton(docIntelClient);
+    builder.Services.AddSingleton<FigureExtractionService>();
+    builder.Services.AddSingleton<StructuredChunkingService>();
+    builder.Services.AddSingleton<DocumentIngestionService>();
+}
 
 // =====================================================================================
 // STEP 6: MCP SERVER — EXPOSE TOOLS VIA OPEN STANDARD

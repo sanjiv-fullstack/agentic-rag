@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transformers & Fine-Tuning — Deep Interview Guide</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --accent3: #f78166;
+    --accent4: #d2a8ff;
+    --accent5: #ffa657;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --tag-bg: #1f3a5f;
+    --warn: #f0883e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  /* ── HEADER ── */
+  .hero {
+    background: linear-gradient(135deg, #0d1117 0%, #1a2a4a 50%, #0d2137 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 60px 40px 50px;
+    text-align: center;
+  }
+  .hero h1 { font-size: 2.6rem; font-weight: 800; color: var(--accent); letter-spacing: -1px; }
+  .hero p { margin-top: 12px; color: var(--muted); font-size: 1.05rem; }
+  .tag-row { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .tag { background: var(--tag-bg); color: var(--accent); padding: 4px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; border: 1px solid #2d5a8e; }
+  /* ── NAV ── */
+  .toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px 28px; max-width: 900px; margin: 32px auto; }
+  .toc h2 { color: var(--accent4); margin-bottom: 14px; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+  .toc ol { padding-left: 20px; }
+  .toc li { margin: 5px 0; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  /* ── LAYOUT ── */
+  .container { max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+  /* ── SECTION ── */
+  .section { margin-top: 56px; }
+  .section-header {
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 2px solid var(--border); padding-bottom: 14px; margin-bottom: 28px;
+  }
+  .section-num {
+    background: var(--accent); color: #000; font-weight: 800;
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+  .section-header h2 { font-size: 1.5rem; font-weight: 700; }
+  /* ── CARDS ── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px; margin-bottom: 18px; }
+  .card h3 { color: var(--accent5); margin-bottom: 10px; font-size: 1.05rem; }
+  .card h4 { color: var(--accent4); margin: 14px 0 6px; font-size: 0.95rem; }
+  /* ── INTERVIEW ANSWER BLOCK ── */
+  .interview-block {
+    background: linear-gradient(135deg, #0d2410, #0a1a0a);
+    border: 1px solid var(--accent2);
+    border-left: 4px solid var(--accent2);
+    border-radius: 8px; padding: 20px 22px; margin: 18px 0;
+  }
+  .interview-block .label {
+    color: var(--accent2); font-size: 0.75rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;
+  }
+  .interview-block p, .interview-block li { color: #cde5cd; }
+  /* ── WARN BLOCK ── */
+  .warn-block {
+    background: #1a1200; border: 1px solid #5a3e00; border-left: 4px solid var(--warn);
+    border-radius: 8px; padding: 16px 20px; margin: 14px 0;
+  }
+  .warn-block .label { color: var(--warn); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  /* ── DIAGRAM ── */
+  .diagram {
+    background: #0a0e14; border: 1px solid #2d3a4a;
+    border-radius: 8px; padding: 24px; font-family: 'Courier New', monospace;
+    font-size: 0.82rem; color: #a8d8ea; overflow-x: auto; margin: 16px 0;
+    line-height: 1.8;
+  }
+  .diagram .dim { color: #4a5568; }
+  .diagram .hi { color: #58a6ff; font-weight: bold; }
+  .diagram .hi2 { color: #3fb950; font-weight: bold; }
+  .diagram .hi3 { color: #ffa657; font-weight: bold; }
+  .diagram .hi4 { color: #d2a8ff; font-weight: bold; }
+  /* ── GRID ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: 16px 0; }
+  @media (max-width: 700px) { .grid3 { grid-template-columns: 1fr; } }
+  /* ── TABLE ── */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 0.88rem; }
+  th { background: var(--surface2); color: var(--accent4); text-align: left; padding: 10px 14px; border: 1px solid var(--border); }
+  td { padding: 9px 14px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  tr:nth-child(even) td { background: #161b22aa; }
+  /* ── BULLETS ── */
+  ul, ol { padding-left: 22px; }
+  li { margin: 5px 0; }
+  /* ── INLINE CODE ── */
+  code { background: #1f2937; color: #ffa657; padding: 2px 6px; border-radius: 4px; font-size: 0.85rem; }
+  /* ── HIGHLIGHT PILL ── */
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600; margin: 2px; }
+  .pill-blue { background: #1a3a6e; color: #7eb8f7; }
+  .pill-green { background: #0d2e14; color: #56d364; }
+  .pill-orange { background: #2e1d06; color: #ffa657; }
+  .pill-purple { background: #2d1f4e; color: #d2a8ff; }
+  .pill-red { background: #2e0d0d; color: #f78166; }
+  /* ── KEY FORMULA ── */
+  .formula {
+    background: #0d1525; border: 1px solid #1e4080; border-radius: 8px;
+    padding: 16px 20px; margin: 12px 0; font-family: 'Courier New', monospace;
+    color: #a8c8ff; font-size: 0.9rem; text-align: center; line-height: 2;
+  }
+  /* ── STEP TIMELINE ── */
+  .timeline { position: relative; padding-left: 28px; margin: 12px 0; }
+  .timeline::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: var(--border); }
+  .timeline-step { position: relative; margin-bottom: 16px; }
+  .timeline-step::before {
+    content: ''; position: absolute; left: -24px; top: 6px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg);
+  }
+  .timeline-step strong { color: var(--accent); }
+  /* ── FOOTER ── */
+  .footer { text-align: center; color: var(--muted); margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>🤖 Transformers &amp; Fine-Tuning</h1>
+  <p>Deep Interview Guide — Explain It Like You Built It</p>
+  <div class="tag-row">
+    <span class="tag">Transformer Architecture</span>
+    <span class="tag">Attention Mechanism</span>
+    <span class="tag">Fine-Tuning Strategy</span>
+    <span class="tag">LoRA / PEFT</span>
+    <span class="tag">RAG vs Fine-Tune</span>
+    <span class="tag">Azure OpenAI</span>
+    <span class="tag">Interview Ready</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="toc">
+    <h2>📋 Table of Contents</h2>
+    <ol>
+      <li><a href="#arch">Transformer Architecture — How It Actually Works</a></li>
+      <li><a href="#attention">Self-Attention Deep Dive — Q, K, V Explained</a></li>
+      <li><a href="#bert-vs-gpt">BERT vs GPT vs T5 — When to Use Which</a></li>
+      <li><a href="#why-finetune">Why Fine-Tune? The Decision Framework</a></li>
+      <li><a href="#methods">Fine-Tuning Methods — Full, LoRA, PEFT, RLHF</a></li>
+      <li><a href="#embedding-ft">Embedding Fine-Tuning — Triplet Loss &amp; Hard Negatives</a></li>
+      <li><a href="#llm-ft">LLM Fine-Tuning — Data, Cost, Azure OpenAI</a></li>
+      <li><a href="#rag-vs-ft">RAG vs Fine-Tuning — The Critical Trade-off</a></li>
+      <li><a href="#tools">Tools &amp; Frameworks Landscape</a></li>
+      <li><a href="#interview">60-Second Interview Answers You Can Say Today</a></li>
+    </ol>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 1: TRANSFORMER ARCHITECTURE                       -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="arch">
+    <div class="section-header">
+      <div class="section-num">1</div>
+      <h2>Transformer Architecture — How It Actually Works</h2>
+    </div>
+
+    <div class="card">
+      <h3>The Big Picture</h3>
+      <p>Transformers replaced RNNs/LSTMs because they can process the <strong>entire sequence in parallel</strong> using attention — no sequential bottleneck. Every word looks at every other word simultaneously, learning relationships regardless of distance.</p>
+    </div>
+
+    <div class="diagram">
+<span class="dim">┌───────────────────────────────────────────────────────────────────────┐</span>
+<span class="dim">│</span>                    <span class="hi">TRANSFORMER ARCHITECTURE</span>                          <span class="dim">│</span>
+<span class="dim">├───────────────────────────────────────────────────────────────────────┤</span>
+<span class="dim">│</span>                                                                       <span class="dim">│</span>
+<span class="dim">│</span>   INPUT TEXT: "The contract expired yesterday"                        <span class="dim">│</span>
+<span class="dim">│</span>         │                                                             <span class="dim">│</span>
+<span class="dim">│</span>         ▼                                                             <span class="dim">│</span>
+<span class="dim">│</span>   <span class="hi2">① TOKENIZATION</span>                                                     <span class="dim">│</span>
+<span class="dim">│</span>      "The" → 464  | "contract" → 2775 | "expired" → 21854 ...       <span class="dim">│</span>
+<span class="dim">│</span>         │                                                             <span class="dim">│</span>
+<span class="dim">│</span>         ▼                                                             <span class="dim">│</span>
+<span class="dim">│</span>   <span class="hi2">② TOKEN EMBEDDINGS</span>  (each token → 768/1536/4096 float vector)      <span class="dim">│</span>
+<span class="dim">│</span>      Token ID → learned lookup table → dense vector                  <span class="dim">│</span>
+<span class="dim">│</span>         │                                                             <span class="dim">│</span>
+<span class="dim">│</span>         ▼                                                             <span class="dim">│</span>
+<span class="dim">│</span>   <span class="hi2">③ POSITIONAL ENCODING</span>  (added to embeddings)                       <span class="dim">│</span>
+<span class="dim">│</span>      Tells model "this word is at position 0, 1, 2..."               <span class="dim">│</span>
+<span class="dim">│</span>      Sine/cosine (original) or learned (GPT, BERT)                   <span class="dim">│</span>
+<span class="dim">│</span>         │                                                             <span class="dim">│</span>
+<span class="dim">│</span>         ▼                                                             <span class="dim">│</span>
+<span class="dim">│</span>   ┌─────────────────────────────────────────────────┐                <span class="dim">│</span>
+<span class="dim">│</span>   │  <span class="hi3">TRANSFORMER BLOCK × N layers</span>                  │                <span class="dim">│</span>
+<span class="dim">│</span>   │                                                 │                <span class="dim">│</span>
+<span class="dim">│</span>   │   ┌───────────────────────────────────────┐    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  <span class="hi">MULTI-HEAD SELF-ATTENTION</span>           │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  Each token attends to ALL tokens     │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  Q × Kᵀ / √d → softmax → × V         │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  8 or 16 or 32 heads in parallel      │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   └───────────────────────────────────────┘    │                <span class="dim">│</span>
+<span class="dim">│</span>   │                      │                         │                <span class="dim">│</span>
+<span class="dim">│</span>   │            Add &amp; Layer Norm                    │                <span class="dim">│</span>
+<span class="dim">│</span>   │                      │                         │                <span class="dim">│</span>
+<span class="dim">│</span>   │   ┌───────────────────────────────────────┐    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  <span class="hi4">FEED-FORWARD NETWORK (FFN)</span>           │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  Linear → ReLU/GELU → Linear          │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   │  4× expansion: 768 → 3072 → 768       │    │                <span class="dim">│</span>
+<span class="dim">│</span>   │   └───────────────────────────────────────┘    │                <span class="dim">│</span>
+<span class="dim">│</span>   │                      │                         │                <span class="dim">│</span>
+<span class="dim">│</span>   │            Add &amp; Layer Norm                    │                <span class="dim">│</span>
+<span class="dim">│</span>   └─────────────────────────────────────────────────┘                <span class="dim">│</span>
+<span class="dim">│</span>         │   (repeated 12 → 96 times depending on model size)         <span class="dim">│</span>
+<span class="dim">│</span>         ▼                                                             <span class="dim">│</span>
+<span class="dim">│</span>   <span class="hi2">OUTPUT HEAD</span>  (task-specific)                                        <span class="dim">│</span>
+<span class="dim">│</span>      LM Head: softmax over vocabulary → next token probabilities     <span class="dim">│</span>
+<span class="dim">│</span>      Classifier Head: dense → class label                            <span class="dim">│</span>
+<span class="dim">│</span>      Embedding: [CLS] vector → sentence representation               <span class="dim">│</span>
+<span class="dim">└───────────────────────────────────────────────────────────────────────┘</span>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>🔑 Key Hyperparameters</h3>
+        <ul>
+          <li><code>d_model</code> — embedding dimension (768, 1024, 4096)</li>
+          <li><code>n_heads</code> — attention heads (8, 16, 32)</li>
+          <li><code>n_layers</code> — depth (12 → GPT-2, 96 → GPT-4)</li>
+          <li><code>d_ff</code> — FFN inner size (4 × d_model)</li>
+          <li><code>context_length</code> — max tokens (2K → 128K+)</li>
+          <li><code>vocab_size</code> — token vocabulary (50K–100K)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>📐 Model Sizes</h3>
+        <table>
+          <tr><th>Model</th><th>Params</th><th>Layers</th><th>d_model</th></tr>
+          <tr><td>BERT-base</td><td>110M</td><td>12</td><td>768</td></tr>
+          <tr><td>GPT-2 large</td><td>774M</td><td>36</td><td>1280</td></tr>
+          <tr><td>GPT-3</td><td>175B</td><td>96</td><td>12288</td></tr>
+          <tr><td>GPT-4o-mini</td><td>~8B</td><td>~32</td><td>~4096</td></tr>
+          <tr><td>GPT-4o</td><td>~200B+</td><td>~96</td><td>~12K</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "Explain Transformer Architecture"</div>
+      <p>"A Transformer processes input tokens in parallel using self-attention, unlike RNNs which are sequential. The core idea: every token generates three vectors — Query, Key, and Value. The attention score between tokens is computed as dot-product of Q and K, scaled by the square root of the dimension, then softmaxed to get weights, which are applied to V. This runs across multiple heads simultaneously, letting the model capture different types of relationships at the same time. Each layer also has a feed-forward network that applies non-linear transformation per position. Add-and-LayerNorm residual connections make deep stacks trainable. The output head is task-specific — language modeling uses a softmax over the vocabulary for next-token prediction."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 2: ATTENTION DEEP DIVE                           -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="attention">
+    <div class="section-header">
+      <div class="section-num">2</div>
+      <h2>Self-Attention Deep Dive — Q, K, V Explained</h2>
+    </div>
+
+    <div class="card">
+      <h3>The Intuition First</h3>
+      <p>Think of it like a <strong>search engine inside the model</strong>. For each token:</p>
+      <ul>
+        <li><strong>Query (Q)</strong> — "What am I looking for?" (the token asking a question)</li>
+        <li><strong>Key (K)</strong> — "What do I contain?" (every other token's description of itself)</li>
+        <li><strong>Value (V)</strong> — "What information do I give if you attend to me?"</li>
+      </ul>
+      <p style="margin-top:10px">Attention says: <em>compare my Q against all Ks, weight all Vs by those scores → get a context-aware representation.</em></p>
+    </div>
+
+    <div class="formula">
+Attention(Q, K, V) = softmax( Q × Kᵀ / √d_k ) × V
+
+Where:  Q = XW_Q  |  K = XW_K  |  V = XW_V
+W_Q, W_K, W_V are LEARNED weight matrices
+d_k = dimension per head (e.g. 64 for 768-dim model with 12 heads)
+    </div>
+
+    <div class="diagram">
+<span class="dim">MULTI-HEAD ATTENTION — What Actually Happens:</span>
+
+  Input tokens:  ["The", "contract", "expired"]
+                    │         │          │
+                    ▼         ▼          ▼
+  <span class="hi">Head 1</span>:  Q₁K₁ᵀ   → attends to SYNTACTIC patterns (subject-verb)
+  <span class="hi2">Head 2</span>:  Q₂K₂ᵀ   → attends to SEMANTIC patterns (related concepts)
+  <span class="hi3">Head 3</span>:  Q₃K₃ᵀ   → attends to POSITIONAL patterns (nearby words)
+  <span class="hi4">Head 4</span>:  Q₄K₄ᵀ   → attends to COREFERENCE patterns (what "it" refers to)
+  ...
+
+  All head outputs concatenated → projected back to d_model
+  MultiHead(Q,K,V) = Concat(head₁, ..., headₕ) × W_O
+
+<span class="dim">WHY MULTIPLE HEADS?</span>
+  One head would be forced to mix all relationship types together.
+  Multiple heads = each can specialize in a different linguistic relationship.
+  Result: richer, more nuanced contextual representations.
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>🔒 Masked Attention (GPT/Decoder)</h3>
+        <p>GPT adds a <strong>causal mask</strong> — each token can only attend to tokens <em>before</em> it. This enforces left-to-right generation.</p>
+        <div class="diagram" style="margin-top:10px; font-size:0.75rem;">
+Attention mask (3-token example):
+Token 0:  [1, 0, 0]  ← can only see itself
+Token 1:  [1, 1, 0]  ← can see token 0 and itself
+Token 2:  [1, 1, 1]  ← can see all previous tokens
+        </div>
+      </div>
+      <div class="card">
+        <h3>🔓 Bidirectional Attention (BERT/Encoder)</h3>
+        <p>BERT sees <strong>all tokens in both directions</strong> simultaneously. Better for understanding tasks (classification, NER, Q&amp;A), not generation.</p>
+        <div class="diagram" style="margin-top:10px; font-size:0.75rem;">
+All tokens attend to all tokens:
+Token 0:  [1, 1, 1]  ← sees everything
+Token 1:  [1, 1, 1]  ← sees everything
+Token 2:  [1, 1, 1]  ← sees everything
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>⚡ Flash Attention — Why It Matters</h3>
+      <p>Standard attention is O(n²) in memory — a 100K context window needs 10B entries in the attention matrix. <strong>Flash Attention</strong> (2022) rewrites the algorithm to be IO-aware, computing attention in blocks that stay in fast SRAM instead of writing to HBM. Result: <strong>2-4× faster, 10-20× less memory</strong>. This is why GPT-4o can handle 128K context. All modern LLMs use it.</p>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "What is Attention and Why Does It Work?"</div>
+      <p>"Self-attention lets every token in a sequence directly attend to every other token, regardless of distance. For each token, we compute Q, K, V vectors via learned projections. The attention score between two tokens is the dot product of their Q and K divided by the square root of the head dimension — this scaling prevents the softmax from saturating in high dimensions. The resulting weights are applied to V vectors to produce a context-aware representation. We run this with multiple heads in parallel so the model can capture different linguistic relationships simultaneously — syntax in one head, semantics in another. This is fundamentally better than RNNs because there's no sequential bottleneck and no vanishing gradient over long distances."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 3: BERT vs GPT vs T5                             -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="bert-vs-gpt">
+    <div class="section-header">
+      <div class="section-num">3</div>
+      <h2>BERT vs GPT vs T5 — When to Use Which</h2>
+    </div>
+
+    <table>
+      <tr>
+        <th>Property</th>
+        <th>BERT (Encoder-only)</th>
+        <th>GPT (Decoder-only)</th>
+        <th>T5 (Encoder-Decoder)</th>
+      </tr>
+      <tr>
+        <td><strong>Attention</strong></td>
+        <td>Bidirectional</td>
+        <td>Causal (left-to-right)</td>
+        <td>Both</td>
+      </tr>
+      <tr>
+        <td><strong>Pre-training</strong></td>
+        <td>Masked Language Model (MLM)</td>
+        <td>Next Token Prediction (CLM)</td>
+        <td>Span corruption + reconstruction</td>
+      </tr>
+      <tr>
+        <td><strong>Best for</strong></td>
+        <td>Classification, NER, Q&amp;A extraction, embeddings</td>
+        <td>Text generation, chat, reasoning</td>
+        <td>Translation, summarization, seq2seq</td>
+      </tr>
+      <tr>
+        <td><strong>Embedding use</strong></td>
+        <td>✅ Excellent ([CLS] token)</td>
+        <td>⚠️ Possible (mean pooling) but worse</td>
+        <td>⚠️ Encoder side only</td>
+      </tr>
+      <tr>
+        <td><strong>RAG retrieval</strong></td>
+        <td>✅ Used for embedding model</td>
+        <td>❌ Not used</td>
+        <td>❌ Not typically used</td>
+      </tr>
+      <tr>
+        <td><strong>RAG generation</strong></td>
+        <td>❌ Not generative</td>
+        <td>✅ GPT-4o, GPT-4o-mini</td>
+        <td>✅ Flan-T5 for smaller scale</td>
+      </tr>
+      <tr>
+        <td><strong>Examples</strong></td>
+        <td>BERT, RoBERTa, text-embedding-3</td>
+        <td>GPT-2/3/4o, LLaMA, Mistral</td>
+        <td>T5, Flan-T5, mT5</td>
+      </tr>
+    </table>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "BERT vs GPT"</div>
+      <p>"BERT uses bidirectional attention — it sees the full context left and right before producing a representation. It's trained with masked language modeling, predicting randomly masked tokens. This makes it excellent for understanding tasks: classification, NER, semantic similarity, embeddings. GPT uses causal (left-to-right) attention and is trained to predict the next token. This makes it excellent for generation. In our RAG system, we use BERT-family models (text-embedding-3-large) for the retrieval step and GPT-4o for the generation step — each model is doing what it was pre-trained to do well."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 4: WHY FINE-TUNE — DECISION FRAMEWORK            -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="why-finetune">
+    <div class="section-header">
+      <div class="section-num">4</div>
+      <h2>Why Fine-Tune? The Decision Framework</h2>
+    </div>
+
+    <div class="card">
+      <h3>The Transfer Learning Story</h3>
+      <p>Pre-training a transformer from scratch requires billions of tokens and millions of dollars in compute. <strong>Transfer learning</strong> says: take a model already trained on the internet, and teach it your specific domain or task with much less data and cost. Fine-tuning is the mechanism for transfer learning.</p>
+    </div>
+
+    <div class="diagram">
+<span class="hi">PRE-TRAINING</span> (done by OpenAI/Google/Meta — cost: $1M–$100M+)
+   Massive data: books, web, code, papers → Learn general language understanding
+   Output: A foundation model with general knowledge but no task specialization
+                         │
+                         ▼
+<span class="hi2">FINE-TUNING</span> (done by YOU — cost: $10–$10,000 depending on size)
+   Small labeled dataset specific to your domain/task
+   Update ALL or SOME weights toward your objective
+   Output: A model specialized for your exact use case
+                         │
+                         ▼
+<span class="hi3">PEFT/LoRA</span> (Parameter-Efficient Fine-Tuning)
+   Freeze 99% of weights. Train only small adapter matrices.
+   Same quality, 100× less compute, 100× less storage.
+    </div>
+
+    <div class="card">
+      <h3>🤔 When Should You Fine-Tune?</h3>
+      <div class="grid2">
+        <div>
+          <h4 style="color:#3fb950">✅ Fine-tune IF...</h4>
+          <ul>
+            <li>Domain vocabulary is highly specialized (medical codes, legal clauses, internal acronyms)</li>
+            <li>Specific output format always required (JSON schema, structured report)</li>
+            <li>Tone/style must be consistent (brand voice, legal writing style)</li>
+            <li>Prompt engineering has been exhausted and quality still plateaus</li>
+            <li>You have 100+ high-quality labeled examples</li>
+            <li>Inference cost needs reduction (fine-tuned small model &gt; large model)</li>
+          </ul>
+        </div>
+        <div>
+          <h4 style="color:#f78166">❌ Do NOT fine-tune IF...</h4>
+          <ul>
+            <li>You haven't tried good prompts and RAG first</li>
+            <li>You have less than 50 examples</li>
+            <li>Your knowledge needs to be updated frequently</li>
+            <li>You can't afford proper eval before/after</li>
+            <li>The task is general-purpose reasoning</li>
+            <li>Data quality is low or inconsistent</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="warn-block">
+      <div class="label">⚠️ The Biggest Fine-Tuning Mistake</div>
+      <p><strong>Catastrophic forgetting</strong> — when you fine-tune on your narrow dataset, the model can forget general capabilities it had before. A model fine-tuned on legal contracts may start answering math questions incorrectly. Always evaluate on BOTH your target task AND general benchmarks before and after.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 5: FINE-TUNING METHODS                           -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="methods">
+    <div class="section-header">
+      <div class="section-num">5</div>
+      <h2>Fine-Tuning Methods — Full, LoRA, PEFT, RLHF</h2>
+    </div>
+
+    <div class="grid3">
+      <div class="card">
+        <h3>🔄 Full Fine-Tuning</h3>
+        <p>Update all model weights. Best quality but extremely expensive.</p>
+        <ul style="margin-top:8px">
+          <li>All parameters trainable</li>
+          <li>Need GPU with full model in memory</li>
+          <li>175B model → needs ~1TB VRAM</li>
+          <li>Cost: $10K–$1M+</li>
+          <li>Risk: catastrophic forgetting</li>
+        </ul>
+        <p style="margin-top:8px; color: var(--muted); font-size:0.85rem">Rarely done except by labs</p>
+      </div>
+      <div class="card">
+        <h3>⚡ LoRA (Low-Rank Adaptation)</h3>
+        <p>Freeze all weights. Add tiny trainable rank-decomposition matrices alongside existing weight matrices.</p>
+        <ul style="margin-top:8px">
+          <li>Only 0.1–1% of params trained</li>
+          <li>Same quality as full fine-tuning</li>
+          <li>A100 48GB can handle 7B models</li>
+          <li>Cost: $10–$500</li>
+          <li>Easily merged or removed</li>
+        </ul>
+        <p style="margin-top:8px; color: var(--accent2); font-size:0.85rem">✅ Industry default today</p>
+      </div>
+      <div class="card">
+        <h3>🎯 RLHF</h3>
+        <p>Reinforcement Learning from Human Feedback. Used to align GPT-4, Claude, Gemini.</p>
+        <ul style="margin-top:8px">
+          <li>Step 1: SFT (supervised fine-tuning)</li>
+          <li>Step 2: Train reward model from human preferences</li>
+          <li>Step 3: PPO to maximize reward</li>
+          <li>Complex, expensive, needs human labelers</li>
+          <li>Only for safety/alignment at scale</li>
+        </ul>
+        <p style="margin-top:8px; color: var(--muted); font-size:0.85rem">Not for typical use cases</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🔍 LoRA — How It Works (Interview Detail)</h3>
+      <p>Every weight matrix W in the transformer can be decomposed. Instead of training W directly, LoRA trains two small matrices A and B where:</p>
+      <div class="formula">
+W' = W + ΔW = W + B × A
+
+Where:  W ∈ ℝ^(d×k)   (original frozen weight matrix, e.g. 4096×4096 = 16M params)
+        A ∈ ℝ^(r×k)   (small trainable matrix, rank r — e.g. r=8)
+        B ∈ ℝ^(d×r)   (small trainable matrix)
+
+Trainable params: r×k + d×r = r×(d+k) vs d×k
+For d=k=4096, r=8:  8×8192 = 65K  vs  16M  →  245× reduction
+      </div>
+      <p>LoRA adapters are applied to Q, K, V, and FFN projection matrices. During inference, B×A is added to W — zero latency overhead.</p>
+    </div>
+
+    <div class="card">
+      <h3>📊 Comparison at a Glance</h3>
+      <table>
+        <tr><th>Method</th><th>Trainable Params</th><th>Memory</th><th>Quality</th><th>Cost</th><th>Use Case</th></tr>
+        <tr><td>Full FT</td><td>100%</td><td>Huge</td><td>Best</td><td>$$$</td><td>Labs only</td></tr>
+        <tr><td>LoRA</td><td>0.1–1%</td><td>Low</td><td>Near-full</td><td>$</td><td>Domain adapt</td></tr>
+        <tr><td>QLoRA</td><td>0.1–1%</td><td>Very low (4-bit)</td><td>Good</td><td>$</td><td>Single GPU</td></tr>
+        <tr><td>Prompt tuning</td><td>&lt;0.01%</td><td>Minimal</td><td>Moderate</td><td>Cheapest</td><td>Simple tasks</td></tr>
+        <tr><td>RLHF</td><td>Varies</td><td>High</td><td>Best alignment</td><td>$$$$</td><td>Safety/alignment</td></tr>
+      </table>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "What is LoRA?"</div>
+      <p>"LoRA is parameter-efficient fine-tuning. Instead of updating all 7B or 70B parameters, you freeze the original model and inject small trainable rank-decomposition matrices — typically A and B — alongside the attention and FFN weight matrices. The update is W' = W + B×A, where A and B have rank r (often 4–64), so you're only training maybe 0.1% of the parameters. At inference time, you add B×A to W — zero latency overhead. The quality is essentially the same as full fine-tuning for most tasks, but you can do it on a single A100 GPU instead of a multi-node cluster. This is the standard approach today — Azure OpenAI's fine-tuning API uses it under the hood."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 6: EMBEDDING FINE-TUNING                         -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="embedding-ft">
+    <div class="section-header">
+      <div class="section-num">6</div>
+      <h2>Embedding Fine-Tuning — Triplet Loss &amp; Hard Negatives</h2>
+    </div>
+
+    <div class="card">
+      <h3>Why Fine-Tune Embeddings?</h3>
+      <p>Generic embeddings (text-embedding-3-large) are trained on general web text. If your domain has specialized vocabulary — internal contract IDs, medical procedure codes, legal clause names — the embedding model may place unrelated terms near each other because it never saw your domain during pre-training. Fine-tuning adapts the embedding space to your retrieval task.</p>
+    </div>
+
+    <div class="card">
+      <h3>Training Data: Triplets</h3>
+      <p>Embedding fine-tuning requires <strong>triplets</strong> or <strong>pairs</strong>:</p>
+      <div class="diagram" style="margin-top:12px">
+<span class="hi">TRIPLET FORMAT</span>
+  (anchor, positive, negative)
+  anchor   = "What is the payment term for Acme Corp contract?"
+  positive = "Acme Corp — payment due net-30 from invoice date per Section 5.2"
+  negative = "Beta Ltd contract requires net-45 payment from delivery confirmation"
+
+<span class="hi2">PAIR FORMAT (simpler)</span>
+  (query, relevant_document) — with label 1
+  (query, irrelevant_document) — with label 0
+
+<span class="hi3">DATASET SIZE RULE OF THUMB</span>
+  &lt;500 pairs  → Probably not worth it, overfit risk
+  500–2K     → Fine for domain adaptation
+  2K–20K     → Strong domain-specific embeddings
+  &gt;20K       → Near-research-grade embedding quality
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Hard Negatives — The Critical Ingredient</h3>
+      <p><strong>Easy negatives</strong> (totally unrelated documents) teach the model nothing useful — it already knows those are different. <strong>Hard negatives</strong> are documents that look similar but are actually wrong — these force the model to learn fine-grained distinctions.</p>
+      <div class="diagram" style="margin-top:12px">
+<span class="hi3">HARD NEGATIVE MINING STRATEGIES:</span>
+
+  1. <span class="hi">BM25 hard negatives</span>:
+     Run BM25 retrieval, take top-10 non-relevant results
+     These share vocabulary but answer different questions
+
+  2. <span class="hi2">In-batch negatives</span>:
+     In a batch of 64 triplets, each anchor's 63 other positives
+     serve as hard negatives — free, no extra mining needed
+
+  3. <span class="hi4">Cross-encoder scored negatives</span>:
+     Run a cross-encoder (slow, accurate) to score candidates
+     Take those scored 0.3–0.7 (ambiguous) as hardest negatives
+      </div>
+    </div>
+
+    <div class="warn-block">
+      <div class="label">⚠️ Azure OpenAI Limitation</div>
+      <p><strong>Azure OpenAI does NOT support fine-tuning embedding models</strong> (text-embedding-3-large / text-embedding-3-small). To fine-tune embeddings you would need to self-host a model like <code>BAAI/bge-large-en</code> on Azure ML, swap it in for your DocumentSearchTool endpoint, and manage the model yourself. This is a significant infrastructure investment. <strong>Always try hybrid search + reranker first.</strong></p>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "How Would You Fine-Tune Embeddings for RAG?"</div>
+      <p>"For embedding fine-tuning in RAG, I would start by generating training triplets from our existing query logs and the golden test set — each triplet has an anchor query, a positive document chunk (the correct one), and hard negative chunks that are topically close but wrong. Hard negatives are critical — easy negatives don't teach the model anything. I would use sentence-transformers with MultipleNegativesRankingLoss, which is efficient because each positive in the batch serves as a hard negative for other queries. I'd evaluate with recall@5 and MRR before and after on a held-out eval set. One important caveat: Azure OpenAI doesn't support embedding fine-tuning, so this would require self-hosting a model like BGE or E5 on Azure ML — which adds operational overhead. I'd only go down this path if hybrid search plus reranking still left recall below target."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 7: LLM FINE-TUNING                               -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="llm-ft">
+    <div class="section-header">
+      <div class="section-num">7</div>
+      <h2>LLM Fine-Tuning — Data, Cost, Azure OpenAI</h2>
+    </div>
+
+    <div class="card">
+      <h3>The Training Data Format (JSONL)</h3>
+      <p>Azure OpenAI fine-tuning uses chat-format JSONL. Each line is one training example:</p>
+      <div class="diagram" style="margin-top:12px; font-size:0.8rem;">
+{"messages": [
+  {"role": "system",    "content": "You are a contract analyst for Acme Corp. Always cite clause numbers."},
+  {"role": "user",      "content": "What is the payment term in the Acme-Beta agreement?"},
+  {"role": "assistant", "content": "Per Section 5.2, payment is due net-30 from invoice date. [DocSource 1]"}
+]}
+{"messages": [
+  {"role": "system",    "content": "You are a contract analyst for Acme Corp. Always cite clause numbers."},
+  {"role": "user",      "content": "When does the Acme master agreement expire?"},
+  {"role": "assistant", "content": "The master agreement expires December 31, 2026, with auto-renewal per Section 12.1. [DocSource 2]"}
+]}
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>📊 Data Quality Rules</h3>
+        <ul>
+          <li>Min ~50 examples to observe any effect</li>
+          <li>100–500 for meaningful domain adaptation</li>
+          <li>Consistent format across all examples</li>
+          <li>Same citation style you want in production</li>
+          <li>Balance across question types</li>
+          <li>No PII in training data</li>
+          <li>Human-reviewed completions — no hallucinations</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>💰 Azure OpenAI Costs (GPT-4o-mini)</h3>
+        <table>
+          <tr><th>Stage</th><th>Cost</th></tr>
+          <tr><td>Training</td><td>~$0.008 / 1K tokens</td></tr>
+          <tr><td>500 examples × 500 tokens</td><td>~$2</td></tr>
+          <tr><td>Hosting fine-tuned model</td><td>~$1.70/hr</td></tr>
+          <tr><td>Inference (fine-tuned)</td><td>~$0.30/1M tokens</td></tr>
+        </table>
+        <p style="margin-top:8px; color:var(--muted); font-size:0.85rem">✅ Affordable for most teams</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🔄 The Fine-Tuning Loop</h3>
+      <div class="timeline">
+        <div class="timeline-step"><strong>Step 1 — Baseline eval</strong><br>Run golden test set, record metrics (F1, recall@5, reflection score). This is your before state.</div>
+        <div class="timeline-step"><strong>Step 2 — Build training set</strong><br>50–500 high-quality (prompt, completion) pairs. Use GPT-4o to generate completions, human-review them.</div>
+        <div class="timeline-step"><strong>Step 3 — Upload to Azure AI Studio</strong><br>Split 80/20 train/validation. Start fine-tuning job via Azure OpenAI portal or REST API.</div>
+        <div class="timeline-step"><strong>Step 4 — Monitor training loss</strong><br>Training loss should decrease. If validation loss increases while training loss decreases → overfitting. Reduce epochs.</div>
+        <div class="timeline-step"><strong>Step 5 — Deploy and A/B test</strong><br>Deploy fine-tuned model alongside base model. Route 10% of traffic to fine-tuned version.</div>
+        <div class="timeline-step"><strong>Step 6 — Eval before shipping</strong><br>Run same golden test set on fine-tuned model. Check: did target metrics improve? Did general reasoning regress?</div>
+      </div>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "How Would You Fine-Tune an LLM for Our RAG System?"</div>
+      <p>"I would start with a clear failure analysis — identify the top 3 failure patterns from our reflection scores and golden test set. If the issue is formatting (model not citing sources correctly) or domain-specific reasoning gaps, fine-tuning is worth exploring. I'd generate training data using GPT-4o as a teacher model — have it produce ideal responses for 200–500 representative questions — then human-review each one for accuracy and citation quality. I'd format them as chat-format JSONL with our system prompt, upload to Azure AI Studio, and fine-tune GPT-4o-mini with a small number of epochs (2–3) to avoid overfitting. Crucially, I evaluate on BOTH our target task metrics AND a general reasoning benchmark before deploying — I want to make sure we didn't gain 10% on citations but lose 15% on general question answering. I'd deploy as an A/B test, routing a small traffic slice first."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 8: RAG vs FINE-TUNING                            -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="rag-vs-ft">
+    <div class="section-header">
+      <div class="section-num">8</div>
+      <h2>RAG vs Fine-Tuning — The Critical Trade-off</h2>
+    </div>
+
+    <table>
+      <tr>
+        <th>Dimension</th>
+        <th>RAG</th>
+        <th>Fine-Tuning</th>
+      </tr>
+      <tr>
+        <td><strong>Knowledge updates</strong></td>
+        <td>✅ Real-time — update index, no retraining</td>
+        <td>❌ Retrain for new knowledge</td>
+      </tr>
+      <tr>
+        <td><strong>Hallucination risk</strong></td>
+        <td>✅ Low — answer grounded in retrieved docs</td>
+        <td>⚠️ Higher — model bakes in training data</td>
+      </tr>
+      <tr>
+        <td><strong>Transparency</strong></td>
+        <td>✅ Can cite exact source documents</td>
+        <td>❌ Hard to know why model says something</td>
+      </tr>
+      <tr>
+        <td><strong>Data needed</strong></td>
+        <td>Raw documents (no labeling needed)</td>
+        <td>Labeled (prompt, completion) pairs</td>
+      </tr>
+      <tr>
+        <td><strong>Domain style/format</strong></td>
+        <td>⚠️ Requires detailed prompting</td>
+        <td>✅ Model learns style from examples</td>
+      </tr>
+      <tr>
+        <td><strong>Inference cost</strong></td>
+        <td>⚠️ Higher — retrieval + long context</td>
+        <td>✅ Lower — no retrieval overhead</td>
+      </tr>
+      <tr>
+        <td><strong>Latency</strong></td>
+        <td>⚠️ 3–8 seconds (vector search + LLM)</td>
+        <td>✅ 1–2 seconds (LLM only)</td>
+      </tr>
+      <tr>
+        <td><strong>Confidential documents</strong></td>
+        <td>✅ Never enter training data</td>
+        <td>⚠️ Training data must be handled carefully</td>
+      </tr>
+      <tr>
+        <td><strong>Startup cost</strong></td>
+        <td>Medium (index setup)</td>
+        <td>Medium (data labeling)</td>
+      </tr>
+    </table>
+
+    <div class="card">
+      <h3>🏆 The Optimal Pattern: RAG + Fine-Tuning Together</h3>
+      <p>The best production systems combine both:</p>
+      <ul style="margin-top:10px">
+        <li><strong>RAG</strong> provides up-to-date factual grounding and source citations.</li>
+        <li><strong>Fine-tuned LLM</strong> is better at following your output format, citation style, and domain-specific reasoning patterns.</li>
+        <li>Result: grounded answers (from RAG) in exactly your required format (from fine-tuning).</li>
+      </ul>
+      <p style="margin-top:10px; color: var(--muted)">Think of it as: RAG provides the facts, fine-tuning teaches the model how to present those facts in your domain's expected format.</p>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "RAG vs Fine-Tuning, How Do You Choose?"</div>
+      <p>"They solve different problems, so the choice depends on what's failing. RAG is the right default when you need the model to be grounded in specific documents, when those documents change frequently, or when you need auditable citations. You can update the knowledge base without retraining anything. Fine-tuning is better when you need consistent output format, domain-specific writing style, or specialized vocabulary that the base model handles poorly even with good prompts. In practice, the best production systems combine both — RAG for factual grounding and fine-tuning to teach the model how to present retrieved information in the exact format your use case requires. I'd always start with RAG and prompt engineering, measure what's still failing, and only fine-tune when I have a clear data-backed reason to."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 9: TOOLS & FRAMEWORKS                            -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="tools">
+    <div class="section-header">
+      <div class="section-num">9</div>
+      <h2>Tools &amp; Frameworks Landscape</h2>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>🔧 Fine-Tuning Frameworks</h3>
+        <ul>
+          <li><strong>Azure AI Studio</strong> — GPT-4o-mini fine-tuning, no infra needed</li>
+          <li><strong>Hugging Face Transformers</strong> — <code>Trainer</code> API, full control</li>
+          <li><strong>PEFT library</strong> — LoRA, QLoRA, prefix tuning</li>
+          <li><strong>TRL (Transformer RL)</strong> — RLHF, DPO, SFT pipelines</li>
+          <li><strong>Axolotl</strong> — Popular open-source LLM fine-tuning config</li>
+          <li><strong>LLaMA-Factory</strong> — Easy fine-tuning for open models</li>
+          <li><strong>Unsloth</strong> — 2× faster LoRA training, less VRAM</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>📦 Embedding Fine-Tuning</h3>
+        <ul>
+          <li><strong>sentence-transformers</strong> — Industry standard for embedding training</li>
+          <li><strong>MultipleNegativesRankingLoss</strong> — Best loss for retrieval tasks</li>
+          <li><strong>BEIR benchmark</strong> — Standard retrieval eval suite</li>
+          <li><strong>MTEB benchmark</strong> — Comprehensive embedding eval</li>
+          <li><strong>FlagEmbedding (BGE)</strong> — Top open-source embedding models</li>
+          <li><strong>E5-mistral</strong> — Best open embedding model 2024</li>
+          <li><strong>Nomic Embed</strong> — Strong open alternative to text-embedding-3</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>🚀 RAG Frameworks</h3>
+        <ul>
+          <li><strong>LangChain</strong> — Widely used, many connectors, complex abstractions</li>
+          <li><strong>LlamaIndex</strong> — RAG-specific, better for complex retrieval patterns</li>
+          <li><strong>Semantic Kernel (our stack)</strong> — Microsoft, .NET-first, MCP support</li>
+          <li><strong>Haystack</strong> — Pipeline-based, strong eval tooling</li>
+          <li><strong>DSPy</strong> — Prompt optimization via automatic compilation</li>
+          <li><strong>Ragas</strong> — RAG evaluation framework</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🔍 Vector Databases &amp; Search</h3>
+        <ul>
+          <li><strong>Azure AI Search (our stack)</strong> — Hybrid search, semantic reranking</li>
+          <li><strong>Pinecone</strong> — Managed, easy, serverless tier</li>
+          <li><strong>Weaviate</strong> — Open-source, multi-modal</li>
+          <li><strong>Qdrant</strong> — Fast, Rust-based, filtering</li>
+          <li><strong>Chroma</strong> — Lightweight, great for prototyping</li>
+          <li><strong>pgvector</strong> — PostgreSQL extension, familiar SQL</li>
+          <li><strong>FAISS</strong> — Facebook, in-memory, blazing fast</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>📊 Evaluation &amp; Observability</h3>
+        <ul>
+          <li><strong>Langfuse (our stack)</strong> — LLM tracing, prompt inspection</li>
+          <li><strong>Ragas</strong> — Faithfulness, answer relevance, context recall</li>
+          <li><strong>DeepEval</strong> — Unit test style RAG evals</li>
+          <li><strong>Azure Monitor + OpenTelemetry</strong> — Infrastructure metrics</li>
+          <li><strong>Weights &amp; Biases (W&amp;B)</strong> — Training curves, experiment tracking</li>
+          <li><strong>MLflow</strong> — Experiment tracking, model registry</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🔢 Reranking Models</h3>
+        <ul>
+          <li><strong>Azure AI Search semantic ranker</strong> — Built-in, easy</li>
+          <li><strong>Cohere Rerank</strong> — API-based, top commercial</li>
+          <li><strong>cross-encoder/ms-marco-MiniLM</strong> — Open source, fast</li>
+          <li><strong>BGE-reranker-large</strong> — Strong open-source option</li>
+          <li><strong>Jina Reranker</strong> — Good multilingual support</li>
+        </ul>
+        <p style="margin-top:8px; color:var(--muted); font-size:0.85rem">Reranker = cross-encoder that scores (query, doc) pairs — more accurate than bi-encoder but slower.</p>
+      </div>
+    </div>
+
+    <div class="interview-block">
+      <div class="label">💬 Interview Answer — "What Tools Would You Use For Fine-Tuning?"</div>
+      <p>"For LLM fine-tuning on Azure, I'd use Azure AI Studio's built-in fine-tuning for GPT-4o-mini — it handles the infrastructure, LoRA, and deployment for you. For open models or embedding fine-tuning, I'd use Hugging Face's PEFT library for LoRA with sentence-transformers for embeddings using MultipleNegativesRankingLoss. I track training runs with W&amp;B or MLflow. For RAG evaluation before and after, I use Ragas metrics — faithfulness, answer relevance, and context recall — alongside our own golden test set. For the vector search layer, we use Azure AI Search which supports hybrid retrieval and semantic ranking out of the box. The key principle: use managed services where they exist so you focus on data quality and eval rather than infrastructure."</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- SECTION 10: INTERVIEW ANSWERS                            -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="section" id="interview">
+    <div class="section-header">
+      <div class="section-num">10</div>
+      <h2>60-Second Interview Answers You Can Say Today</h2>
+    </div>
+
+    <div class="card">
+      <h3>❓ "Walk me through the Transformer architecture."</h3>
+      <div class="interview-block" style="margin:0">
+        <div class="label">✅ Say This</div>
+        <p>"Input text is tokenized, each token gets an embedding vector plus positional encoding. These pass through N identical transformer blocks. Each block has two sublayers: multi-head self-attention and a position-wise feed-forward network, with Add-and-LayerNorm residual connections around each. In self-attention, every token generates Query, Key, Value vectors. We compute scaled dot-product attention — Q times K-transpose divided by root d, softmax it, multiply by V. Running this in multiple heads simultaneously lets the model capture different relationship types. The FFN applies non-linear transformation independently per position. The final layer depends on the task — language modeling uses a softmax over the vocabulary for next-token prediction. The whole point is parallel processing of the full sequence with direct token-to-token connections regardless of distance — which is why it solved the vanishing gradient and long-range dependency problems that killed RNNs."</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>❓ "When would you fine-tune vs use RAG?"</h3>
+      <div class="interview-block" style="margin:0">
+        <div class="label">✅ Say This</div>
+        <p>"I think of them as solving different problems. RAG is for knowledge — keeping the model grounded in specific, up-to-date documents with auditable citations. Fine-tuning is for behavior — teaching the model a consistent output style, domain-specific reasoning patterns, or specialized vocabulary. My default is always RAG first because knowledge changes frequently and you can't practically retrain every time a contract is updated. I fine-tune on top of RAG when eval shows the model is getting the facts right but presenting them wrong — wrong format, missing citations, incorrect tone. The best systems combine both: RAG provides the facts, fine-tuning ensures the model knows exactly how to present them."</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>❓ "What is LoRA and why does it matter?"</h3>
+      <div class="interview-block" style="margin:0">
+        <div class="label">✅ Say This</div>
+        <p>"LoRA solves the problem of fine-tuning large models affordably. The insight is that weight updates during fine-tuning have low intrinsic rank — you don't need to update all 7 billion parameters to teach a model a new task. LoRA freezes the original weights and adds small trainable rank-decomposition matrices A and B alongside them. The effective update is B times A, where both matrices have rank r — maybe 8 or 16. For a 4096-by-4096 attention matrix, that's 65K trainable parameters instead of 16 million. Near-full quality at 1% of the compute. Azure OpenAI uses it internally for their fine-tuning API. It's the standard approach across the industry today."</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>❓ "How do you evaluate fine-tuning quality?"</h3>
+      <div class="interview-block" style="margin:0">
+        <div class="label">✅ Say This</div>
+        <p>"Two things matter: task-specific metrics and general capability regression. For task-specific, I run the same golden test set before and after — measuring F1, exact match, or in RAG, faithfulness and answer relevance scores via Ragas. I also check reflection scores from the self-evaluation loop in our pipeline. For regression, I run a general reasoning benchmark to check the model didn't forget general capabilities while learning the new task. Catastrophic forgetting is real — a model fine-tuned on legal contracts can start answering general questions worse. I only deploy if both improve or at minimum the target task improves without general regression. I use W&B to track training curves and watch for validation loss diverging from training loss — that's the early overfitting signal."</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>❓ "Is fine-tuning necessary for most RAG systems?"</h3>
+      <div class="interview-block" style="margin:0">
+        <div class="label">✅ Say This</div>
+        <p>"No, most teams don't fine-tune, at least not initially. The biggest accuracy gains in RAG come from better chunking, hybrid retrieval with BM25 and vector search, adding a cross-encoder reranker, and query reformulation. These are higher ROI with less risk than fine-tuning. Fine-tuning is a later-stage optimization — you do it when your eval metrics plateau despite all the retrieval improvements. That said, it's not as expensive as people think: Azure OpenAI fine-tuning for GPT-4o-mini costs a few dollars for 500 training examples. The real cost is data quality — getting 500 human-reviewed prompt-completion pairs for your specific domain takes time. That's the actual bottleneck, not the training compute."</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>❓ "What's the difference between a bi-encoder and a cross-encoder?"</h3>
+      <div class="interview-block" style="margin:0">
+        <div class="label">✅ Say This</div>
+        <p>"A bi-encoder encodes the query and document independently into dense vectors, then uses cosine similarity between them. Fast — you pre-compute all document vectors offline, and at query time you only need to embed the query and do vector search. Scalable to millions of documents. A cross-encoder takes the query and document concatenated as a single input and produces a relevance score directly. Much more accurate because the model sees the full joint context, but slow — you can't pre-compute, so you run it at query time for every candidate. In production RAG, you combine them: bi-encoder retrieves the top-100 candidates fast, then cross-encoder reranks those 100 to get the true top-5. Best accuracy at manageable latency."</p>
+      </div>
+    </div>
+
+    <!-- KEY TERMS GLOSSARY -->
+    <div class="card" style="margin-top:28px">
+      <h3>📖 Key Terms Cheat Sheet</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px">
+        <span class="pill pill-blue">Self-Attention: tokens attend to each other</span>
+        <span class="pill pill-green">Multi-Head: multiple attention patterns in parallel</span>
+        <span class="pill pill-orange">LoRA: low-rank weight adapters (0.1% params)</span>
+        <span class="pill pill-purple">RLHF: human preference training for alignment</span>
+        <span class="pill pill-blue">MLM: BERT's masked language model pre-training</span>
+        <span class="pill pill-green">CLM: GPT's causal (next-token) pre-training</span>
+        <span class="pill pill-orange">Triplet loss: (anchor, positive, negative) training</span>
+        <span class="pill pill-purple">Hard negatives: similar-but-wrong training examples</span>
+        <span class="pill pill-red">Catastrophic forgetting: FT reduces general ability</span>
+        <span class="pill pill-blue">Bi-encoder: fast retrieval via independent embeddings</span>
+        <span class="pill pill-green">Cross-encoder: accurate reranking via joint encoding</span>
+        <span class="pill pill-orange">Flash Attention: IO-aware attention, 4× faster</span>
+        <span class="pill pill-purple">QLoRA: LoRA + 4-bit quantization for single GPU</span>
+        <span class="pill pill-red">SFT: supervised fine-tuning on labeled examples</span>
+        <span class="pill pill-blue">DPO: Direct Preference Optimization (RLHF alternative)</span>
+        <span class="pill pill-green">Ragas: RAG evaluation (faithfulness, relevance)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <p>Transformers &amp; Fine-Tuning — Interview Guide &nbsp;|&nbsp; Built for Agentic RAG Project</p>
+    <p style="margin-top:6px">Architecture covered: Self-Attention · Multi-Head · BERT/GPT/T5 · LoRA · RLHF · Embedding FT · RAG vs FT · Tool Landscape</p>
+  </div>
+
+</div>
+</body>
+</html>
