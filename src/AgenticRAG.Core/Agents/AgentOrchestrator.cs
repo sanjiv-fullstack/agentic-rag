@@ -183,14 +183,15 @@ using System.Diagnostics;
 using AgenticRAG.Core.Models;
 using AgenticRAG.Core.Observability;
 using AgenticRAG.Core.Privacy;
-using AgenticRAG.Core.Tools;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 
 namespace AgenticRAG.Core.Agents;
 
-public class AgentOrchestrator
+public class AgentOrchestrator : IAsyncDisposable
 {
     // GPT-4o-mini — the "cheap brain" for planning and tool selection (15x cheaper than GPT-4o).
     // Has FunctionInvocation middleware: when it says "call SearchDocumentsAsync", the middleware
@@ -205,10 +206,13 @@ public class AgentOrchestrator
     // to decide: is this simple enough for GPT-4o-mini, or does it need GPT-4o?
     private readonly ComplexityRouterService _complexityRouter;
 
-    // The ONLY way the orchestrator calls tools. Every tool call goes through this proxy:
-    // Proxy method → HTTP to /mcp → MCP Server → actual tool class → result back.
-    // The orchestrator has NO direct reference to DocumentSearchTool, SqlQueryTool, etc.
-    private readonly McpToolProxyService _mcpProxy;
+    // Settings that tell us where the AgenticRAG.Tools MCP server lives.
+    // At startup we connect and call ListToolsAsync() to get all AITool objects dynamically.
+    // No proxy class, no duplicate [Description] attributes — one source of truth.
+    private readonly McpProxySettings _mcpProxySettings;
+    private List<AITool>? _cachedTools;      // Loaded once on first use, reused across requests
+    private McpClient?   _mcpClient;         // Kept alive — McpClientTool.InvokeAsync routes through it
+    private readonly SemaphoreSlim _mcpInitLock = new(1, 1); // Prevents double-init race on first request
 
     private readonly ConversationMemoryService _memoryService;  // Redis: stores chat history per session
     private readonly SemanticCacheService _cacheService;        // AI Search: caches answers by similarity
@@ -236,7 +240,7 @@ public class AgentOrchestrator
         [FromKeyedServices("planning")] IChatClient planningClient,
         [FromKeyedServices("generation")] IChatClient generationClient,
         ComplexityRouterService complexityRouter,
-        McpToolProxyService mcpProxy,
+        McpProxySettings mcpProxySettings,
         ConversationMemoryService memoryService,
         SemanticCacheService cacheService,
         ReflectionService reflectionService,
@@ -260,7 +264,7 @@ public class AgentOrchestrator
         _planningClient = planningClient;
         _generationClient = generationClient;
         _complexityRouter = complexityRouter;
-        _mcpProxy = mcpProxy;
+        _mcpProxySettings = mcpProxySettings;
         _memoryService = memoryService;
         _cacheService = cacheService;
         _reflectionService = reflectionService;
@@ -619,10 +623,9 @@ public class AgentOrchestrator
         messages.Add(new ChatMessage(ChatRole.User, userQuestion));
 
         // STEP 5: REGISTER MCP TOOLS FOR THE LLM
-        // Create ChatOptions with tools that GPT-4o-mini can call.
-        // Each tool is a McpToolProxyService method. When GPT calls one, the
-        // FunctionInvocation middleware runs the proxy method → HTTP /mcp → real tool.
-        var chatOptions = BuildMcpChatOptions();
+        // Discover tools dynamically from the AgenticRAG.Tools MCP server.
+        // Tool metadata comes from AgenticRagMcpServer [McpServerTool] attributes — single source of truth.
+        var chatOptions = await BuildMcpChatOptionsAsync();
 
         // STEP 6A: PLANNING PHASE (GPT-4o-mini — the cheap brain)
         // GPT-4o-mini reads the question + system prompt, AUTONOMOUSLY decides which
@@ -993,27 +996,51 @@ public class AgentOrchestrator
     // =====================================================================================
     // BuildMcpChatOptions — REGISTERS TOOLS that GPT-4o-mini can call
     // =====================================================================================/
-    // This is where we tell the LLM "here are the tools you can use."
-    // Each tool is an AIFunction wrapping a McpToolProxyService method.
-    // When GPT says "call SearchDocumentsAsync", the FunctionInvocation middleware
-    // runs the proxy method → HTTP /mcp → MCP server → real tool → result back to LLM.
-    //
-    // The orchestrator knows NOTHING about DocumentSearchTool or SqlQueryTool directly.
-    // It only knows the MCP proxy methods. This is the core of the decoupled MCP architecture.
-    private ChatOptions BuildMcpChatOptions()
+    // Discovers tools dynamically from the AgenticRAG.Tools MCP server.
+    // Called once on first use; result is cached for the lifetime of this singleton.
+    // Tool metadata (names, descriptions, parameter schemas) comes from the Tools app's
+    // AgenticRagMcpServer [McpServerTool] + [Description] attributes — single source of truth.
+    private async Task<ChatOptions> BuildMcpChatOptionsAsync()
     {
-        return new ChatOptions
+        // Fast path — tools already loaded, no lock needed.
+        if (_cachedTools is not null)
+            return new ChatOptions { Tools = _cachedTools, Temperature = 0.1f };
+
+        // Slow path — first request. SemaphoreSlim prevents two simultaneous callers
+        // from both running the initialize + tools/list handshake.
+        await _mcpInitLock.WaitAsync();
+        try
         {
-            Tools = new List<AITool>
-            {
-                AIFunctionFactory.Create(_mcpProxy.SearchDocumentsAsync),    // search_documents
-                AIFunctionFactory.Create(_mcpProxy.QuerySqlAsync),           // query_sql
-                AIFunctionFactory.Create(_mcpProxy.GetSchemaAsync),          // get_schema
-                AIFunctionFactory.Create(_mcpProxy.GetDocumentImagesAsync),  // get_document_images
-                AIFunctionFactory.Create(_mcpProxy.SearchWebAsync)           // search_web
-            },
-            Temperature = 0.1f  // Low temperature = more deterministic tool selection
-        };
+            // Re-check inside the lock (another thread may have initialized while we waited).
+            if (_cachedTools is not null)
+                return new ChatOptions { Tools = _cachedTools, Temperature = 0.1f };
+
+            if (!Uri.TryCreate(_mcpProxySettings.Endpoint, UriKind.Absolute, out var endpoint))
+                throw new InvalidOperationException($"Invalid McpProxy:Endpoint '{_mcpProxySettings.Endpoint}'");
+
+            // MCP protocol: two calls are required by spec —
+            //   Call 1 (CreateAsync):    sends {"method":"initialize"} → server confirms protocol version + capabilities
+            //   Call 2 (ListToolsAsync): sends {"method":"tools/list"} → server returns tool schemas
+            // Cannot collapse into one: the spec forbids tools/list before the handshake completes.
+            //
+            // The client is stored as a field — NOT disposed here.
+            // McpClientTool.InvokeAsync() routes through this same IMcpClient instance
+            // at tool-call time. Disposing it here would cause ObjectDisposedException
+            // when FunctionInvokingChatClient later tries to execute a tool.
+            var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = endpoint });
+            _mcpClient  = await McpClient.CreateAsync(transport);
+            var tools   = await _mcpClient.ListToolsAsync();
+            _cachedTools = tools.Cast<AITool>().ToList();
+
+            _logger.LogInformation("MCP tool discovery complete: {Count} tools loaded from {Endpoint}",
+                _cachedTools.Count, _mcpProxySettings.Endpoint);
+        }
+        finally
+        {
+            _mcpInitLock.Release();
+        }
+
+        return new ChatOptions { Tools = _cachedTools, Temperature = 0.1f };
     }
 
     // =====================================================================================
@@ -1630,7 +1657,7 @@ public class AgentOrchestrator
         messages.Add(new ChatMessage(ChatRole.User, userQuestion));
 
         // ── STEP 5: REGISTER TOOLS ──
-        var chatOptions = BuildMcpChatOptions();
+        var chatOptions = await BuildMcpChatOptionsAsync();
 
         // ── STEP 6A: PLANNING (non-streamed — tool calling must complete before generation) ──
         yield return new StreamChunk { Type = "status", Content = "Searching and analyzing data..." };
@@ -1923,5 +1950,12 @@ public class AgentOrchestrator
             },
             level: isLowConfidence ? "WARNING" : "DEFAULT",
             tags: streamTraceTags);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_mcpClient is not null)
+            await _mcpClient.DisposeAsync();
+        _mcpInitLock.Dispose();
     }
 }

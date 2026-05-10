@@ -30,21 +30,19 @@
 using Azure;
 using Azure.AI.OpenAI;
 using Azure.Identity;
-using Azure.Search.Documents;
-using Azure.Storage.Blobs;
 using AgenticRAG.Core.Ambiguity;
 using AgenticRAG.Core.Agents;
 using AgenticRAG.Core.Caching;
 using AgenticRAG.Core.Configuration;
 using AgenticRAG.Core.Guardrails;
 using AgenticRAG.Core.Ingestion;
-using AgenticRAG.Core.McpTools;
 using AgenticRAG.Core.Memory;
 using AgenticRAG.Core.Observability;
 using AgenticRAG.Core.Privacy;
-using AgenticRAG.Core.Tools;
 using Microsoft.Extensions.AI;
 using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Azure.Search.Documents;
+using Azure.Storage.Blobs;
 using OpenAI.Chat;
 using OpenAI.Embeddings;
 using StackExchange.Redis;
@@ -140,20 +138,12 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 // =====================================================================================
 // STEP 3: TOOL REGISTRATIONS
 // =====================================================================================
-// These are the REAL tool classes that do actual work (search docs, run SQL, etc.).
-// They're registered here because the MCP Server needs them — it receives tool requests
-// and delegates to these classes. The Orchestrator does NOT use them directly.
-builder.Services.AddSingleton<DocumentSearchTool>();
-builder.Services.AddSingleton<SqlQueryTool>();
-builder.Services.AddSingleton<ImageCitationTool>();
-builder.Services.AddSingleton(new HttpClient());
-builder.Services.AddSingleton<WebSearchTool>();
+// Tools now live entirely in AgenticRAG.Tools (the MCP tool server on port 5001).
+// AgentOrchestrator discovers them dynamically via McpClient.ListToolsAsync() at runtime.
+// No tool classes are registered here — Api has zero knowledge of Azure Search, SQL, Blob.
 
-// McpToolProxyService = the Orchestrator's ONLY way to call tools.
-// It wraps each tool as a method that sends an HTTP request to /mcp endpoint.
-// This means the Orchestrator doesn't know about DocumentSearchTool, SqlQueryTool, etc.
-// It only knows: "call SearchDocumentsAsync on the proxy, it handles the rest."
-builder.Services.AddSingleton<McpToolProxyService>();
+// McpProxySettings tells the orchestrator where the Tools MCP server is.
+// All tool metadata comes from that server — single source of truth.
 
 // =====================================================================================
 // STEP 4: AI CHAT CLIENTS — TWO MODELS FOR COST OPTIMIZATION
@@ -311,18 +301,7 @@ if (!string.IsNullOrEmpty(docIntelSettings.Endpoint))
 }
 
 // =====================================================================================
-// STEP 6: MCP SERVER — EXPOSE TOOLS VIA OPEN STANDARD
-// =====================================================================================
-// MCP (Model Context Protocol) server lets ANY compatible AI client discover and call our tools.
-// Claude Desktop, VS Code Copilot, or any MCP client can connect to /mcp and use the same
-// search, SQL, and image tools that our GPT-4o agent uses internally.
-// No extra containers or Azure resources — runs in-process alongside the REST API.
-builder.Services.AddMcpServer()
-    .WithTools<AgenticRagMcpServer>()
-    .WithHttpTransport();
-
-// =====================================================================================
-// STEP 6B: OPENTELEMETRY — CONNECT METRICS TO AZURE MONITOR
+// STEP 6: OPENTELEMETRY — CONNECT METRICS TO AZURE MONITOR
 // =====================================================================================
 // Azure.Monitor.OpenTelemetry.AspNetCore handles the heavy lifting:
 //   - Collects HTTP request metrics, dependency tracking, and exceptions automatically
@@ -385,7 +364,6 @@ app.UseSwaggerUI();
 app.UseHttpsRedirection();
 
 app.MapControllers();      // REST API endpoints (POST /api/agent/ask)
-app.MapMcp("/mcp");        // MCP protocol endpoint (for AI clients like Claude, VS Code)
 app.MapHealthChecks("/health");
 
 app.Run();
